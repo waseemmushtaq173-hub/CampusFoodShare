@@ -653,3 +653,27 @@ test('map helpers validate input and always answer with a usable route', async (
   assert.equal(r.status, 200);
   assert.ok(r.data.km > 5 && r.data.min > 0 && r.data.coords.length >= 2, 'a straight-line fallback is used when the routing service is unreachable');
 });
+
+test('anyone can watch a delivery that is on the road, without private details', async () => {
+  const post = await call('POST', '/api/listings', listing({ location: { address: 'Whitefield', lat: 12.9698, lng: 77.75 }, targetOrgDetails: { name: 'Live Ashram', phone: '+91 80 5550 9999', address: 'Hosur Road', lat: 12.93, lng: 77.61 }, transport: { mode: 'vehicle', vehicleType: 'Van', vehicleNumber: 'KA 01 ZZ 9', driverName: 'Ravi', driverPhone: '+91 90000 22222' } }), tok.donor);
+  const id = post.data.listing.id;
+  assert.equal((await call('GET', `/api/live/${id}`)).status, 404, 'not visible before the vehicle leaves');
+  assert.ok(!(await call('GET', '/api/live')).data.deliveries.some((d) => d.id === id));
+  await call('POST', `/api/delivery/${id}/stage`, { stage: 'on_the_way' }, tok.donor);
+  await call('POST', `/api/delivery/${id}/location`, { lat: 12.95, lng: 77.68 }, tok.donor);
+  const list = (await call('GET', '/api/live')).data.deliveries.find((d) => d.id === id);
+  assert.ok(list && list.live && list.progress > 0 && list.leftKm > 0 && list.vehicleType === 'Van');
+  const v = (await call('GET', `/api/live/${id}`)).data.delivery;
+  assert.equal(v.delivery.vehicle.lat, 12.95, 'the live position is visible to everyone');
+  const text = JSON.stringify(v);
+  assert.ok(!/90000 22222|5550 9999|KA 01 ZZ 9|Ravi/.test(text), 'no phone numbers, plate or driver name');
+  assert.equal(v.who, 'viewer');
+  assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'delivered' })).status, 404, 'viewers cannot change anything');
+  // the donor hands the courier a link that carries control, not the donor's account
+  const link = await call('POST', `/api/delivery/${id}/driver-link`, {}, tok.donor);
+  assert.equal(link.status, 200);
+  assert.equal((await call('POST', `/api/delivery/${id}/location`, { lat: 12.94, lng: 77.65, token: link.data.token })).status, 200);
+  assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'delivered', token: link.data.token })).data.delivery.status, 'collected');
+  assert.ok(!(await call('GET', '/api/live')).data.deliveries.some((d) => d.id === id));
+  assert.equal((await call('GET', `/api/live/${id}`)).data.delivery.delivery.vehicle, null, 'no position once delivered');
+});

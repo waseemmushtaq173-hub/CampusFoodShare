@@ -965,6 +965,59 @@ function advanceDelivery(db, l, stage, who) {
   }
   return { ok: true };
 }
+/** How far along the road the vehicle is (0 to 1): from its live GPS when fresh, otherwise from the time since it left. */
+function deliveryProgress(db, l) {
+  const dl = l.delivery;
+  if (dl.status === 'delivered') return 1;
+  if (dl.status !== 'on_the_way') return 0;
+  const p = targetPoint(db, l);
+  const v = dl.vehicle;
+  if (v && p && dl.distanceKm > 0 && Date.now() - Date.parse(v.at) < 180000) {
+    return Math.max(0, Math.min(0.99, 1 - calculateHaversineDistance(v.lat, v.lng, p.lat, p.lng) / dl.distanceKm));
+  }
+  const dep = Date.parse(dl.departedAt) || Date.now();
+  const eta = dl.etaAt && Date.parse(dl.etaAt) > dep ? Date.parse(dl.etaAt) : dep + (((dl.distanceKm || 5) * 1.3) / 25) * 3600000;
+  return Math.max(0, Math.min(0.97, (Date.now() - dep) / (eta - dep)));
+}
+/** What anyone may see once the food is on the road: where it is and where it is going. No phone numbers, no driver or donor details. */
+function liveView(db, l) {
+  const base = deliveryView(db, l, 'viewer');
+  const dl = l.delivery;
+  const prog = deliveryProgress(db, l);
+  return {
+    ...base, donorName: '', donorPhone: '',
+    target: { name: base.target.name, lat: base.target.lat, lng: base.target.lng, address: l.targetOrgCustom ? '' : base.target.address, phone: '' },
+    transport: l.transport ? { mode: l.transport.mode, vehicleType: l.transport.vehicleType } : null,
+    delivery: { status: dl.status, distanceKm: dl.distanceKm, etaAt: dl.etaAt, departedAt: dl.departedAt || null, deliveredAt: dl.deliveredAt || null, vehicle: dl.status === 'on_the_way' ? dl.vehicle : null },
+    progress: Number(prog.toFixed(3)), leftKm: dl.distanceKm != null ? Number((dl.distanceKm * (1 - prog)).toFixed(1)) : null,
+  };
+}
+app.get('/api/live', (req, res) => {
+  const db = readDb();
+  const live = (db.listings || []).filter((l) => l.delivery && l.delivery.status === 'on_the_way').map((l) => {
+    const prog = deliveryProgress(db, l);
+    return { id: l.id, foodTitle: l.foodTitle, quantityMeals: l.quantityMeals, targetOrgName: l.targetOrgName, vehicleType: l.transport && l.transport.vehicleType, distanceKm: l.delivery.distanceKm, leftKm: l.delivery.distanceKm != null ? Number((l.delivery.distanceKm * (1 - prog)).toFixed(1)) : null, progress: Number(prog.toFixed(3)), departedAt: l.delivery.departedAt, etaAt: l.delivery.etaAt, live: !!(l.delivery.vehicle && Date.now() - Date.parse(l.delivery.vehicle.at) < 180000) };
+  });
+  res.json({ deliveries: live });
+});
+app.get('/api/live/:id', (req, res) => {
+  const db = readDb();
+  const l = (db.listings || []).find((x) => x.id === req.params.id);
+  const dl = l && l.delivery;
+  const recent = dl && dl.status === 'delivered' && Date.now() - Date.parse(dl.deliveredAt) < 3600000;
+  if (!dl || (dl.status !== 'on_the_way' && !recent)) return res.status(404).json({ error: 'This delivery is not on the road right now' });
+  res.json({ delivery: liveView(db, l) });
+});
+/** The donor can hand the courier a link that lets the courier's phone start the delivery and share its live location. */
+app.post('/api/delivery/:id/driver-link', (req, res) => {
+  const db = readDb();
+  const a = deliveryAccess(db, req, req.params.id, (req.body || {}).token);
+  if (!a || a.who === 'ashram') return res.status(404).json({ error: 'Delivery not found, or you do not have access to it' });
+  const token = crypto.randomBytes(8).toString('hex');
+  db.tracking = [{ listingId: a.l.id, h: sha(token), createdAt: new Date().toISOString() }, ...(db.tracking || [])].slice(0, 500);
+  writeDb(db);
+  res.json({ token });
+});
 app.get('/api/delivery/:id', (req, res) => {
   const db = readDb();
   const a = deliveryAccess(db, req, req.params.id, req.query.token);

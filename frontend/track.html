@@ -145,13 +145,15 @@
       if (canSteer && dl.status === 'on_the_way') actions += `<label class="share"><input type="checkbox" id="share" ${share ? 'checked' : ''}/> 📍 Share this phone's location so everyone can see the vehicle move</label>`;
       actions += D.who === 'ashram' ? '<button class="go" data-stage="delivered">✅ We received the food</button>' : `<button class="go ${dl.status === 'scheduled' ? 'alt' : ''}" data-stage="delivered">✅ Food delivered</button>`;
     } else actions = '<a class="call" style="text-align:center;padding:16px" href="/">Share more food</a>';
+    if (canSteer && dl.status !== 'delivered') actions += '<button class="go alt" data-driver>📲 Send tracking link to the driver</button>';
+    if (D.who === 'viewer') actions = dl.status === 'delivered' ? '<p style="text-align:center;font-weight:700;color:var(--cf-green)">✅ Delivered. Thank you!</p>' : '<p style="text-align:center;color:var(--cf-muted)">👀 You are watching live. The map updates every few seconds.</p>';
     const dphone = t && t.driverPhone;
     $('#sheet').innerHTML = `<div class="grab"></div>
       <div class="headline"><div class="big">${heads[0]}</div><div><h1>${esc(heads[1])}</h1><p>${esc(heads[2])}${v.live ? '<span class="live">● LIVE</span>' : ''}</p></div></div>
       <div class="steps"><div class="fill" style="width:${st * 33.4}%"></div>
         ${['🍲|Packed', '🚚|On the way', '🏠|Delivered'].map((s, i) => { const [e, l] = s.split('|'); const dn = i < st || dl.status === 'delivered'; return `<div class="step ${dn ? 'done' : i === st ? 'on' : ''}"><div class="dot">${dn ? '✓' : e}</div><span>${l}</span></div>`; }).join('')}</div>
       <div class="facts">
-        <div class="fact"><div class="ic">📏</div><div><b>${km} km by road${left != null ? ` · about ${left} min left` : route ? ` · about ${Math.round(route.min)} min` : ''}</b><small>${esc(D.pickup.address)} → ${esc(D.target.name)}${eta ? ' · planned arrival ' + eta : ''}</small></div></div>
+        <div class="fact"><div class="ic">📏</div><div><b>${left != null && route ? `${(route.km * (1 - v.f)).toFixed(1)} km to go · about ${left} min left` : `${km} km by road${route ? ` · about ${Math.round(route.min)} min` : ''}`}</b><small>${esc(D.pickup.address)} → ${esc(D.target.name)}${eta ? ' · planned arrival ' + eta : ''}</small></div></div>
         <div class="fact"><div class="ic">${t && t.mode === 'vehicle' ? '🚚' : '🙋'}</div><div><b>${esc(vehTxt)}</b><small>${esc(D.quantityMeals)} meals${D.weightKg ? ' · ' + esc(D.weightKg) + ' kg' : ''} · ${esc(D.foodTitle)}</small></div>${dphone ? `<a class="call" href="tel:${esc(tel(dphone))}">📞 Driver</a>` : ''}</div>
         <div class="fact"><div class="ic">🏠</div><div><b>${esc(D.target.name)}</b><small>${esc(D.target.address || 'Address not given')}</small></div>${D.target.phone ? `<a class="call" href="tel:${esc(tel(D.target.phone))}">📞 Call</a>` : ''}</div>
         ${D.who === 'ashram' && D.donorPhone ? `<div class="fact"><div class="ic">🍲</div><div><b>${esc(D.donorName)}</b><small>Donor</small></div><a class="call" href="tel:${esc(tel(D.donorPhone))}">📞 Call</a></div>` : ''}
@@ -159,6 +161,7 @@
     drawMap(v);
     const sh = $('#share'); if (sh) sh.onchange = () => { share = sh.checked; try { sessionStorage.setItem('cf_share', share ? '1' : '0'); } catch (e) { /* ignore */ } syncShare(); };
     document.querySelectorAll('[data-stage]').forEach((b) => { b.onclick = () => stage(b.dataset.stage, b); });
+    const dv = document.querySelector('[data-driver]'); if (dv) dv.onclick = sendDriver;
   }
   function drawMap(v) {
     const p = D.pickup, t = D.target;
@@ -172,6 +175,14 @@
     if (fitted !== key) { fitted = key; map.fitBounds(line ? line.getBounds().pad(0.25) : L.latLngBounds(pts).pad(0.3)); }
   }
   if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map'));
+  async function sendDriver() {
+    let t = token;
+    if (!t) { const r = await api(`/api/delivery/${encodeURIComponent(id)}/driver-link`, { method: 'POST', body: {} }); if (!r.ok) { toast(r.data.error || 'Could not make a link'); return; } t = r.data.token; }
+    const url = `${location.origin}${location.pathname}?id=${encodeURIComponent(id)}&token=${encodeURIComponent(t)}`;
+    const text = `Please deliver the food. Open this link, tap "Vehicle has left", and allow location: ${url}`;
+    if (navigator.share) { try { await navigator.share({ title: 'Food delivery', text, url }); return; } catch (e) { /* cancelled: fall through to WhatsApp */ } }
+    window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+  }
   async function stage(s, btn) {
     btn.disabled = true;
     const r = await api(`/api/delivery/${encodeURIComponent(id)}/stage`, { method: 'POST', body: { stage: s, token } });
@@ -189,9 +200,10 @@
     } else if ((!share || !D || D.delivery.status !== 'on_the_way') && watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
   }
   async function load() {
-    const r = await api(`/api/delivery/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`);
+    let r = await api(`/api/delivery/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`);
+    if (!r.ok) { const v = await api(`/api/live/${encodeURIComponent(id)}`); if (v.ok) r = v; }
     if (!r.ok) {
-      if (firstLoad) $('#sheet').innerHTML = `<div class="err"><div class="big">🔒</div><h1>We could not open this delivery</h1><p>Open it from your tracking link, or sign in as the donor or the ashram.</p><a href="/app/?signin=1">Sign in</a></div>`;
+      if (firstLoad) $('#sheet').innerHTML = `<div class="err"><div class="big">🔒</div><h1>This delivery is not on the road</h1><p>It may not have left yet, or it was already delivered. Live tracking shows food while the vehicle is moving.</p><a href="/app/?signin=1">Sign in</a></div>`;
       return;
     }
     D = r.data.delivery;

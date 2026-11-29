@@ -141,3 +141,6 @@ When a donor sends food to a specific ashram with their own vehicle (or brings i
 
 ### Testing on a real phone
 Browsers only allow GPS on **https** pages (or `localhost`). Opening `http://<your-pc-ip>:3000` on a phone will load the pages but the phone will refuse location access. Use the Render links (https) instead, or an https tunnel. Address search and road routes go through the backend (`/api/geo/search`, `/api/geo/route`), which caches answers; if the free map services are unreachable the form lets the donor tap the ashram on the map, and routes fall back to a straight-line estimate.
+
+### Live view for everyone waiting
+Once a courier taps **Vehicle has left**, the delivery appears in **Food on the way right now** on the website, and anyone can open a read-only live map (`/api/live`, `/api/live/:id`: position, route and progress only, no phone numbers or driver details). The donor can send the courier a link (**Send tracking link to the driver**); the courier's phone then shares the live GPS position.

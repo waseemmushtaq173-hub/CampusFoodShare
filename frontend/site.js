@@ -89,7 +89,7 @@
         <div class="listing-top"><div class="food-emoji">${EMOJI[l.foodType] || '🍲'}</div><span class="status">${fresh.includes(l.id) ? 'Just posted' : 'Available'}</span></div>
         <h3>${esc(l.foodTitle)}</h3><div class="food-meta">${esc(l.foodType)}${l.notes ? ' • ' + esc(l.notes) : ''}</div>
         <div class="listing-details"><span>▦ <b>${esc(l.quantityMeals)} meals</b>${l.weightKg ? ` (${esc(l.weightKg)} kg)` : ''}</span><span>◷ Pickup by <b>${esc(when(l.useBefore))}</b></span><span>⌖ ${esc(l.location.address)}</span>${typeof l.distanceKm === 'number' ? `<span>➜ <b>${km(l.distanceKm)}</b> ${from}</span>` : ''}${l.targetOrgName && (l.targetOrgCustom || Date.parse(l.directedUntil) > Date.now()) ? `<span>★ ${l.targetOrgCustom ? 'Going to' : 'Reserved for'} <b>${esc(l.targetOrgName)}</b></span>` : ''}${l.transport ? `<span>🚚 ${esc(transportText(l.transport))}</span>` : ''}${l.delivery && l.delivery.status === 'on_the_way' ? '<span>🟢 <b>On the way now</b></span>' : ''}</div>
-        <div class="listing-bottom"><span class="donor">Shared by ${esc(l.donorName)}</span><span class="btn-row">${phone ? `<a class="contact-btn" href="tel:${esc(phone)}">Call ↗</a>` : ''}<a class="contact-btn alt" href="${dir}" target="_blank" rel="noopener">Directions</a></span></div>
+        <div class="listing-bottom"><span class="donor">Shared by ${esc(l.donorName)}</span><span class="btn-row">${phone ? `<a class="contact-btn" href="tel:${esc(phone)}">Call ↗</a>` : ''}${l.delivery && l.delivery.status === 'on_the_way' ? `<a class="contact-btn" href="/track.html?id=${encodeURIComponent(l.id)}">Watch live</a>` : ''}<a class="contact-btn alt" href="${dir}" target="_blank" rel="noopener">Directions</a></span></div>
       </article>`;
     }).join('') || '<p class="empty-note">No food is listed right now. <a href="#donate">Be the first to share</a>.</p>';
   }
@@ -113,6 +113,18 @@
   });
   $('#show-all').addEventListener('click', () => { showAll = !showAll; loadListings(); });
 
+  async function loadLive() {
+    const r = await api('/api/live');
+    const sec = $('#on-the-way');
+    if (!r.ok) return;
+    const list = r.data.deliveries;
+    sec.hidden = !list.length;
+    $('#live-list').innerHTML = list.map((d) => `<a class="live-card" href="/track.html?id=${encodeURIComponent(d.id)}">
+      <div class="lc-top"><span class="lc-badge">🟢 ${d.live ? 'LIVE GPS' : 'ON THE WAY'}</span><span class="lc-meals">${esc(d.quantityMeals)} meals</span></div>
+      <h3>${esc(d.foodTitle)}</h3><p>to <b>${esc(d.targetOrgName)}</b>${d.vehicleType ? ' · ' + esc(d.vehicleType) : ''}</p>
+      <div class="lc-bar"><i style="width:${Math.round(d.progress * 100)}%"></i><span style="left:${Math.min(94, Math.round(d.progress * 100))}%">🚚</span></div>
+      <div class="lc-foot"><span>${d.leftKm != null ? esc(d.leftKm) + ' km to go' : 'On the way'}</span><b>Watch live ▶</b></div></a>`).join('');
+  }
   async function loadHelplines() {
     const r = await api('/api/directory');
     if (!r.ok) return;
@@ -471,7 +483,7 @@
 
   /* ── keep everything live ── */
   let timer = null;
-  function refreshAll() { clearTimeout(timer); timer = setTimeout(() => { loadImpact(); loadListings(); renderTracker(); loadOrganizations(); }, 200); }
+  function refreshAll() { clearTimeout(timer); timer = setTimeout(() => { loadImpact(); loadListings(); loadLive(); renderTracker(); loadOrganizations(); }, 200); }
   loadHelplines();
   loadAccount();
   refreshAll();
