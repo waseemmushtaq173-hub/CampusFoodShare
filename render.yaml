@@ -1,6 +1,7 @@
 services:
+  # Backend: the API, the live-update stream and the database
   - type: web
-    name: campusfoodshare
+    name: campusfoodshare-api
     runtime: node
     plan: free
     buildCommand: npm install
@@ -9,3 +10,13 @@ services:
     envVars:
       - key: NODE_VERSION
         value: "20"
+
+  # Frontend: plain HTML, CSS and JS. The build points it at the backend above.
+  - type: web
+    name: campusfoodshare-web
+    runtime: static
+    buildCommand: echo "window.CFS_API='$API_URL';" > frontend/config.js
+    staticPublishPath: ./frontend
+    envVars:
+      - key: API_URL
+        value: https://campusfoodshare-api.onrender.com

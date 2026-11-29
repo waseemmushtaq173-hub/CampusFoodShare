@@ -1,0 +1,6 @@
+/* One palette for every screen: website, platform, backend console, demo page. */
+:root{
+  --cf-green:#287b50;--cf-green-dark:#185c3a;--cf-mint:#eaf5ed;--cf-ink:#18352a;--cf-muted:#6b7a71;--cf-line:#e4ebe5;
+  --cf-bg:#f6f8f5;--cf-cream:#f8faf6;--cf-blue:#2b62b8;--cf-amber:#b36a14;--cf-red:#b3261e;--cf-orange:#e9a45d;
+  --cf-font:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--cf-display:'Manrope','DM Sans',system-ui,sans-serif;
+}

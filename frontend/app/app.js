@@ -79,12 +79,13 @@ function showToast(message) {
 }
 
 /* ── API helper: attaches token, returns { ok, status, data } ── */
+const API = (window.CFS_API || '').replace(/\/+$/, '');
 async function api(path, { method = 'GET', body } = {}) {
   const headers = {};
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (authToken) headers.Authorization = `Bearer ${authToken}`;
   try {
-    const res = await fetch(path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
+    const res = await fetch(API + path, { method, headers, body: body !== undefined ? JSON.stringify(body) : undefined });
     let data = {};
     try { data = await res.json(); } catch (e) { /* empty */ }
     if (res.status === 401 && authToken && !path.startsWith('/api/auth/signin')) {
@@ -362,7 +363,7 @@ async function loadLocations() {
 /* ── Live updates (Server-Sent Events) ── */
 function connectStream() {
   const badge = $('liveBadge');
-  const es = new EventSource('/api/stream');
+  const es = new EventSource(API + '/api/stream');
   es.onopen = () => { badge.classList.add('on'); badge.title = 'Real-time updates connected'; };
   es.onerror = () => { badge.classList.remove('on'); badge.title = 'Reconnecting…'; };
   es.addEventListener('location', () => { if (['explore', 'dashboard'].includes(currentRoute())) loadLocations(); });

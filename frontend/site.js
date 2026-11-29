@@ -5,11 +5,19 @@
   const EMOJI = { Veg: '🍛', 'Non-Veg': '🍗', Vegan: '🥗', Bakery: '🥖' };
   const KEY = 'cf_site_donations';
 
+  const API = (window.CFS_API || '').replace(/\/+$/, '');
+  let wakeTimer = setTimeout(() => {
+    const b = document.createElement('div'); b.id = 'wake'; b.className = 'wake-banner';
+    b.textContent = 'Connecting to the server. The first visit can take up to a minute while it wakes up.';
+    document.body.prepend(b);
+  }, 2500);
+  const serverUp = () => { if (wakeTimer) { clearTimeout(wakeTimer); wakeTimer = null; } const b = document.getElementById('wake'); if (b) b.remove(); };
   async function api(path, opts = {}) {
     try {
-      const res = await fetch(path, { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json', ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
+      const res = await fetch(API + path, { method: opts.method || 'GET', headers: { 'Content-Type': 'application/json', ...(opts.token ? { Authorization: `Bearer ${opts.token}` } : {}) }, body: opts.body ? JSON.stringify(opts.body) : undefined });
       let data = {};
       try { data = await res.json(); } catch (e) { /* empty body */ }
+      serverUp();
       return { ok: res.ok, status: res.status, data };
     } catch (e) {
       return { ok: false, status: 0, data: { error: 'Cannot reach the server. Please check your connection and try again.' } };
@@ -68,6 +76,7 @@
     const fresh = seenIds ? ids.filter((id) => !seenIds.has(id)) : [];
     seenIds = new Set(ids);
     if (fresh.length) { const n = all.find((x) => x.id === fresh[0]); liveToast(`New food just posted: ${n.foodTitle} (${n.quantityMeals} meals, ${n.donorName})`); }
+    const sub = $('#listing-subtitle'); sub.textContent = sub.textContent.replace(/ • at .*$/, '') + ' • at ' + new Date().toLocaleTimeString();
     const items = showAll ? all : all.slice(0, 12);
     const from = viewer ? 'from you' : 'from campus centre';
     const more = $('#show-all');
@@ -363,6 +372,6 @@
   loadAccount();
   refreshAll();
   setInterval(refreshAll, 30000);
-  try { new EventSource('/api/stream').addEventListener('update', refreshAll); } catch (e) { /* live updates are optional */ }
+  try { new EventSource(API + '/api/stream').addEventListener('update', refreshAll); } catch (e) { /* live updates are optional */ }
   if (location.hash === '#my-donations') setTimeout(() => $('#my-donations').scrollIntoView(), 600);
 })();

@@ -128,3 +128,10 @@ Open **`http://localhost:3000`** for the public website and **`http://localhost:
 3. Connect the repository; Render automatically reads `render.yaml` (`Build Command: npm install`, `Start Command: npm start`).
 
 **Send food to a specific ashram.** On the website or the platform's Detailed Form a donor can pick a listed ashram or enter the details of one that is not listed (name, phone, address). The ashram is notified in the app automatically (an unlisted one is passed to the admin to phone). The donor also says how it will reach them: a volunteer, self-delivery, or an arranged vehicle with number and driver. Open /demo.html to see the website and the backend console side by side.
+
+## Deploy: backend and frontend as two links (Render)
+`render.yaml` creates two services:
+- **campusfoodshare-api** (Node web service): the API, live-update stream and database.
+- **campusfoodshare-web** (static site): the plain HTML/CSS/JS in `frontend/`. Its build writes `frontend/config.js` so the pages call the API address in the `API_URL` setting (default `https://campusfoodshare-api.onrender.com`; change it if Render gives your API a different address).
+
+Locally nothing changes: `npm start` serves everything from one port. All screens share one palette in `frontend/theme.css`. On the free plan the API sleeps when idle (the website shows a "connecting" notice) and its JSON database resets on restart; add a Persistent Disk and set `DB_FILE_PATH` to keep data.

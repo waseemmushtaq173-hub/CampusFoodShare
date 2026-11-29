@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&family=JetBrains+Mono:wght@400;500&display=swap" />
   <style>
-    :root{--green:#287b50;--green-dark:#185c3a;--mint:#eaf5ed;--ink:#18352a;--muted:#6b7a71;--line:#e4ebe5;--bg:#f6f8f5;--blue:#2b62b8;--amber:#b36a14;--red:#b3261e}
+    :root{--green:var(--cf-green);--green-dark:var(--cf-green-dark);--mint:var(--cf-mint);--ink:var(--cf-ink);--muted:var(--cf-muted);--line:var(--cf-line);--bg:var(--cf-bg);--blue:var(--cf-blue);--amber:var(--cf-amber);--red:var(--cf-red)}
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',sans-serif;line-height:1.55}a{color:var(--green);font-weight:700;text-decoration:none}
     header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}.bar{max-width:1180px;margin:auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
     .brand{font:800 18px Manrope;letter-spacing:-.5px}.brand b{color:var(--green)}.pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:6px 12px;border-radius:99px;background:var(--mint);color:var(--green)}.pill i{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}.pill.off{background:#fdecea;color:var(--red)}.pill.off i{background:var(--red);animation:none}
@@ -30,6 +30,8 @@
     .scroll{max-height:380px;overflow:auto}.filter{border:1px solid #dbe5dc;border-radius:9px;padding:9px 12px;font:13px 'DM Sans',sans-serif;width:240px}
     @media(max-width:900px){.layers{grid-template-columns:1fr}.arrow{flex-direction:row;padding:6px}.arrow span{transform:rotate(90deg)}.split{grid-template-columns:1fr}}
   </style>
+  <link rel="stylesheet" href="/theme.css" />
+  <script src="/config.js"></script>
 </head>
 <body>
   <header><div class="bar"><div class="brand">Campus<b>FoodShare</b> <span style="font-weight:600;color:var(--muted);font-size:14px">/ Backend console</span></div><div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap"><a href="/">Public website</a><a href="/app/">Platform</a><a href="/demo.html">Side-by-side demo</a><span class="pill" id="live"><i></i><span id="live-text">Connecting…</span></span></div></div></header>
@@ -92,7 +94,7 @@
   <script>
     const $ = (s) => document.querySelector(s);
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const get = async (u) => { const r = await fetch(u); return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }; };
+    const get = async (u) => { const r = await fetch((window.CFS_API || '').replace(/\/+$/, '') + u); return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }; };
     let routes = [];
     const dur = (s) => (s < 90 ? `${s}s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
