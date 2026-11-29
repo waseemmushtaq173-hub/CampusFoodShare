@@ -105,11 +105,20 @@
             </fieldset>
             <fieldset class="full send-box">
               <legend>How will the food reach them?</legend>
+              <div id="far-box" class="far-box" hidden></div>
               <label class="check"><input type="radio" name="tmode" value="volunteer" checked /> <span>Ask a volunteer to collect it</span></label>
               <label class="check"><input type="radio" name="tmode" value="self" /> <span>I will bring it myself</span></label>
               <label class="check"><input type="radio" name="tmode" value="vehicle" /> <span>I have arranged a vehicle</span></label>
               <div id="vehicle-box" class="send-grid" hidden>
-                <label>Vehicle<select id="tv-type"><option>Bike</option><option>Auto</option><option>Car</option><option>Van</option><option selected>Mini truck</option></select></label>
+                <div class="full v-chips" id="v-chips">
+                  <button type="button" data-v="Bike"><span>🏍️</span>Bike<small>up to 15 kg</small></button>
+                  <button type="button" data-v="Auto"><span>🛺</span>Auto<small>up to 40 kg</small></button>
+                  <button type="button" data-v="Car"><span>🚗</span>Car<small>up to 60 kg</small></button>
+                  <button type="button" data-v="Van"><span>🚐</span>Van<small>up to 150 kg</small></button>
+                  <button type="button" data-v="Mini truck"><span>🚚</span>Mini truck<small>up to 500 kg</small></button>
+                </div>
+                <p id="v-warn" class="full v-warn" hidden></p>
+                <label hidden>Vehicle<select id="tv-type"><option>Bike</option><option>Auto</option><option>Car</option><option>Van</option><option selected>Mini truck</option></select></label>
                 <label>Vehicle number<input id="tv-number" maxlength="20" placeholder="e.g. KA 01 AB 1234" /></label>
                 <label>Driver name<input id="tv-driver" maxlength="60" placeholder="Optional" /></label>
                 <label>Driver phone<input id="tv-phone" type="tel" maxlength="20" placeholder="Optional" /></label>

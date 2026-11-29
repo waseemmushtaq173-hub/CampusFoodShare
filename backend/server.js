@@ -149,6 +149,18 @@ function cleanTransport(t) {
   }
   return { fields: { transport: out } };
 }
+const FAR_KM = 10;
+/** A listed ashram more than FAR_KM from the pickup cannot be served by a volunteer on foot: the donor must bring it or arrange a vehicle. */
+function farDeliveryError(db, tgt, loc, tr) {
+  const id = tgt.fields && tgt.fields.targetOrgId;
+  if (!id || !loc) return null;
+  const o = (db.organizations || []).find((x) => x.id === id);
+  if (!o || typeof o.lat !== 'number' || typeof o.lng !== 'number') return null;
+  const d = calculateHaversineDistance(Number(loc.lat), Number(loc.lng), o.lat, o.lng);
+  const mode = tr.fields && tr.fields.transport && tr.fields.transport.mode;
+  if (d > FAR_KM && (!mode || mode === 'volunteer')) return `${o.name} is ${d.toFixed(1)} km from your pickup. Please arrange a vehicle or choose "I will bring it myself".`;
+  return null;
+}
 const transportText = (t) => (!t ? '' : t.mode === 'self' ? 'The donor will bring it.' : t.mode === 'volunteer' ? 'A volunteer will be asked to collect it.'
   : `Vehicle: ${t.vehicleType}${t.vehicleNumber ? ' ' + t.vehicleNumber : ''}${t.driverName ? ', driver ' + t.driverName : ''}${t.eta ? ', arriving about ' + new Date(t.eta).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : ''}.`);
 /** Tells the chosen ashram (in the app) as soon as food is sent to it. An ashram that is not on the platform is passed to the admin to phone. */
@@ -418,6 +430,8 @@ app.post('/api/listings', requireRole(USER_ROLES.DONOR, USER_ROLES.ADMIN), (req,
   if (tgt.error) return res.status(400).json({ error: 'Validation failed', details: [tgt.error] });
   const tr = cleanTransport(body.transport);
   if (tr.error) return res.status(400).json({ error: 'Validation failed', details: [tr.error] });
+  const farErr = farDeliveryError(db, tgt, body.location, tr);
+  if (farErr) return res.status(400).json({ error: 'Validation failed', details: [farErr] });
   const quantityMeals = Number(body.quantityMeals);
   const weightKg = Number(body.weightKg) > 0 ? Number(body.weightKg) : Number((quantityMeals * 0.35).toFixed(1));
   const aiAnalysis = analyzeFoodFreshness({ foodTitle: body.foodTitle, hoursSinceCooked: 1 });
@@ -797,6 +811,8 @@ app.post('/api/public/donations', (req, res) => {
   if (tgt.error) errors.push(tgt.error);
   const tr = cleanTransport(b.transport);
   if (tr.error) errors.push(tr.error);
+  const farErr = farDeliveryError(readDb(), tgt, { lat, lng }, tr);
+  if (farErr) errors.push(farErr);
   const payload = {
     donorName: b.donorName, foodTitle: b.foodTitle, foodType: b.foodType, quantityMeals: mealsIn, useBefore: b.useBefore,
     location: { address: b.address, lat, lng }, safetyChecklistConfirmed: confirmed, checklistItems: confirmed ? ALL_CHECKS : [],

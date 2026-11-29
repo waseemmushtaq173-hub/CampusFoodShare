@@ -599,3 +599,14 @@ test('a donor can send food to a listed or unlisted ashram with a vehicle, and t
   const asNgo = (await call('GET', '/api/listings?status=posted', undefined, tok.ngo)).data.listings.find((l) => l.id === listed.data.listing.id);
   assert.equal(asNgo.transport.mode, 'self');
 });
+
+test('a far delivery to a listed ashram needs a vehicle or the donor bringing it', async () => {
+  const farSpot = { address: 'Far north', lat: 13.25, lng: 77.59 };
+  const send = (transport) => call('POST', '/api/listings', listing({ location: farSpot, targetOrgId: 'org-1', ...(transport ? { transport } : {}) }), tok.donor);
+  const no = await send();
+  assert.equal(no.status, 400);
+  assert.match(no.data.details[0], /arrange a vehicle/);
+  assert.equal((await send({ mode: 'volunteer' })).status, 400);
+  assert.equal((await send({ mode: 'vehicle', vehicleType: 'Van', vehicleNumber: 'KA 02 X 1' })).status, 201);
+  assert.equal((await send({ mode: 'self' })).status, 201);
+});

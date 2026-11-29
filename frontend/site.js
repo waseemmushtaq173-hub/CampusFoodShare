@@ -133,11 +133,37 @@
 
   let point = null;
   let chosenOrg = '';
+  let matchInfo = {}, farFor = '';
+  const FAR_KM = 10;
+  const VEH = { Bike: { icon: '🏍️', kg: 15, kmh: 30 }, Auto: { icon: '🛺', kg: 40, kmh: 25 }, Car: { icon: '🚗', kg: 60, kmh: 30 }, Van: { icon: '🚐', kg: 150, kmh: 28 }, 'Mini truck': { icon: '🚚', kg: 500, kmh: 25 } };
+  const suggestVehicle = (kg) => Object.keys(VEH).find((k) => VEH[k].kg >= kg) || 'Mini truck';
+  const farInfo = () => { const m = chosenOrg && matchInfo[chosenOrg]; return m && m.d > FAR_KM ? m : null; };
+  function checkCapacity() {
+    const kg = kgFromForm(), v = $('#tv-type').value, w = $('#v-warn');
+    if (kg > VEH[v].kg) { w.hidden = false; w.textContent = `A ${v.toLowerCase()} carries about ${VEH[v].kg} kg and you have ${Math.round(kg)} kg. Choose ${suggestVehicle(kg)} or bigger.`; } else w.hidden = true;
+  }
+  function setVehicle(v) { $('#tv-type').value = v; $('#v-chips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); checkCapacity(); }
+  function updateFar() {
+    const box = $('#far-box'), m = farInfo();
+    if (!m) { box.hidden = true; farFor = ''; return; }
+    const kg = kgFromForm(), v = suggestVehicle(kg), mins = Math.round((m.d / VEH[v].kmh) * 60) + 10;
+    box.hidden = false;
+    box.innerHTML = `<div class="far-ico">🚚</div><div><strong>${esc(m.name)} is ${m.d.toFixed(1)} km from your pickup.</strong><p>That is too far for a volunteer on foot to carry ${Math.round(kg)} kg. Please arrange a vehicle. Suggested: <b>${VEH[v].icon} ${esc(v)}</b>, about ${mins} min including loading.</p></div>`;
+    if (farFor !== chosenOrg) {
+      farFor = chosenOrg;
+      form.querySelector('input[name="tmode"][value="vehicle"]').checked = true;
+      $('#vehicle-box').hidden = false; setVehicle(v);
+      if (!$('#tv-eta').value) $('#tv-eta').value = local(new Date(Date.now() + (mins + 20) * 60000));
+    }
+  }
   const customToggle = $('#custom-toggle'), customBox = $('#custom-org'), vehicleBox = $('#vehicle-box');
   customToggle.addEventListener('change', () => {
     customBox.hidden = !customToggle.checked;
     if (customToggle.checked) { chosenOrg = ''; const any = $('#mp-list').querySelector('input[value=""]'); if (any) any.checked = true; }
   });
+  $('#v-chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setVehicle(b.dataset.v); });
+  form.elements.quantity.addEventListener('input', checkCapacity);
+  $('#v-chips button[data-v="Mini truck"]').classList.add('on');
   form.querySelectorAll('input[name="tmode"]').forEach((r) => r.addEventListener('change', () => { vehicleBox.hidden = form.querySelector('input[name="tmode"]:checked').value !== 'vehicle'; }));
   function readSend() {
     const out = {};
@@ -181,6 +207,8 @@
     $('#mp-sub').textContent = `${d.request.kg} kg ≈ ${d.request.meals} meals${type ? ' • ' + type : ''}${point ? '' : ' • distance from the campus centre'}`;
     const top = d.matches.slice(0, 4);
     if (!top.some((m) => m.organization.id === chosenOrg)) chosenOrg = '';
+    matchInfo = Object.fromEntries(d.matches.map((m) => [m.organization.id, { d: Number(m.distanceKm), name: m.organization.name }]));
+    setTimeout(updateFar, 0);
     const opt = (id, title, body, checked) => `<label class="mp-card ${checked ? 'on' : ''}"><input type="radio" name="targetOrg" value="${esc(id)}" ${checked ? 'checked' : ''} /><span class="mp-body"><span class="mp-title">${title}</span>${body}</span></label>`;
     $('#mp-list').innerHTML = top.map((m, i) => {
       const o = m.organization;
@@ -191,7 +219,7 @@
   }
   $('#mp-type').addEventListener('change', runMatch);
   ['quantity', 'unit', 'foodType'].forEach((n) => form.elements[n].addEventListener('input', updateMatches));
-  $('#mp-list').addEventListener('change', () => { const sel = $('#mp-list').querySelector('input:checked'); chosenOrg = sel ? sel.value : ''; $('#mp-list').querySelectorAll('.mp-card').forEach((c) => c.classList.toggle('on', c.querySelector('input').checked)); });
+  $('#mp-list').addEventListener('change', () => { const sel = $('#mp-list').querySelector('input:checked'); chosenOrg = sel ? sel.value : ''; updateFar(); $('#mp-list').querySelectorAll('.mp-card').forEach((c) => c.classList.toggle('on', c.querySelector('input').checked)); });
 
   /* ── ashrams, homes and NGOs with their live requirements ── */
   let orgs = [], orgFilter = 'All';
@@ -257,6 +285,7 @@
     ev.preventDefault();
     if (!form.reportValidity()) return;
     if (!form.elements.safetyConfirmed.checked) return showError('Please confirm the food safety statement before posting.');
+    { const far = farInfo(); if (far && form.querySelector('input[name="tmode"]:checked').value === 'volunteer') return showError(`${far.name} is ${far.d.toFixed(1)} km from your pickup. Please arrange a vehicle or choose "I will bring it myself".`); }
     const f = form.elements;
     const body = {
       foodTitle: f.foodTitle.value.trim(), foodType: f.foodType.value, ...(f.unit.value === 'kg' ? { quantityKg: Number(f.quantity.value) } : { quantityMeals: Number(f.quantity.value) }), ...(chosenOrg ? { targetOrgId: chosenOrg } : {}), useBefore: new Date(f.useBefore.value).toISOString(),
@@ -282,7 +311,7 @@
     if (!r.ok) return showError((r.data.details || [r.data.error || 'Something went wrong. Please try again.']).join('. '));
     const d = r.data;
     const liveBtn = `<button class="button primary" type="button" id="see-live">See it live below ↓</button>`;
-    const again = () => { form.reset(); resetDeadline(); point = null; chosenOrg = ''; customBox.hidden = true; vehicleBox.hidden = true; $('#match-panel').hidden = true; $('#geo-status').textContent = 'Optional. Without it we show your pickup as near the campus centre.'; form.hidden = false; $('#donation-success').hidden = true; if (account) loadAccount(); };
+    const again = () => { form.reset(); resetDeadline(); point = null; chosenOrg = ''; customBox.hidden = true; vehicleBox.hidden = true; farFor = ''; $('#far-box').hidden = true; $('#match-panel').hidden = true; $('#geo-status').textContent = 'Optional. Without it we show your pickup as near the campus centre.'; form.hidden = false; $('#donation-success').hidden = true; if (account) loadAccount(); };
     if (d.listing) {
       $('#donation-success').innerHTML = `<div class="success-mark">✓</div><h3>Posted. Everyone can see it now.</h3>
         <p>"${esc(d.listing.foodTitle)}" is live in <b>Available food nearby</b> for NGOs, volunteers and visitors, and it is in your dashboard.</p>${d.listing.targetOrgName ? `<p><b>${esc(d.listing.targetOrgName)}</b> has been notified${d.listing.transport ? '. ' + esc(transportText(d.listing.transport)) : ''}.</p>` : ''}
