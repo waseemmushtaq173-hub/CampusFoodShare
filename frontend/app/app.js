@@ -418,6 +418,7 @@ function cardHtml(item, idx) {
     if (item.feedback) actions = `<span class="hint info">★ ${esc(item.feedback.rating)}/5 · "${esc(item.feedback.comment)}"</span>`;
     else if (CLAIM_ROLES.includes(role)) actions = `<button class="btn btn-primary btn-sm" data-act="rate" data-id="${id}">Rate hygiene</button>`;
   }
+  if (item.delivery && (ownPost || role === 'admin' || item.forMe)) actions += ` <a class="btn btn-primary btn-sm" href="/track.html?id=${esc(item.id)}" target="_blank" rel="noopener">Track delivery</a>`;
   if (role === 'admin' && item.status !== 'posted') actions += ` <button class="btn btn-danger btn-sm" data-act="delete" data-id="${id}">Remove</button>`;
   const directions = `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(item.location.lat + ',' + item.location.lng)}&origin=${encodeURIComponent(ngoLocation.lat + ',' + ngoLocation.lng)}`;
   const done = (s) => (item.status === 'collected' || (s === 2 && item.status === 'claimed') ? 'done' : '');
@@ -426,7 +427,7 @@ function cardHtml(item, idx) {
       <div><span class="listing-title">#${idx + 1} · ${esc(item.foodTitle)}</span>
         <div class="sub">${esc(item.donorName)}${item.donorPhone ? ` · <a href="tel:${esc(item.donorPhone.replace(/\s/g, ''))}">${esc(item.donorPhone)}</a>` : ''}</div></div>
       <div class="badges"><span class="badge badge-${esc(item.status)}">${esc(item.status.toUpperCase())}</span>${item.status === 'posted' ? timerBadge(item.useBefore) : ''}
-        <span class="badge">Freshness ${esc(item.aiFreshnessScore || 95)}%</span><span class="badge">${esc(item.distanceKm)} km</span>${item.source === 'public-form' ? '<span class="badge" title="Posted from the public website without an account">Website donor</span>' : ''}${item.targetOrgName && Date.parse(item.directedUntil) > Date.now() ? `<span class="badge" title="Reserved for the first 30 minutes">Reserved: ${esc(item.targetOrgName)}</span>` : ''}${item.targetOrgCustom ? `<span class="badge">For ${esc(item.targetOrgName)}</span>` : ''}${item.transport ? `<span class="badge" title="How the food is getting there">🚚 ${esc(transportText(item.transport))}</span>` : ''}</div>
+        <span class="badge">Freshness ${esc(item.aiFreshnessScore || 95)}%</span><span class="badge">${esc(item.distanceKm)} km</span>${item.source === 'public-form' ? '<span class="badge" title="Posted from the public website without an account">Website donor</span>' : ''}${item.targetOrgName && Date.parse(item.directedUntil) > Date.now() ? `<span class="badge" title="Reserved for the first 30 minutes">Reserved: ${esc(item.targetOrgName)}</span>` : ''}${item.targetOrgCustom ? `<span class="badge">For ${esc(item.targetOrgName)}</span>` : ''}${item.transport ? `<span class="badge" title="How the food is getting there">🚚 ${esc(transportText(item.transport))}</span>` : ''}${item.delivery ? `<span class="badge">📍 ${item.delivery.distanceKm != null ? esc(item.delivery.distanceKm) + ' km · ' : ''}${esc(String(item.delivery.status).replace('_', ' '))}</span>` : ''}</div>
     </div>
     <div class="stepper"><div class="done">1 · Posted</div><div class="${done(2)}">2 · Claimed</div><div class="${item.status === 'collected' ? 'done' : ''}">3 · Collected</div></div>
     <div class="listing-meta">

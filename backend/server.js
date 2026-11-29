@@ -113,6 +113,11 @@ app.use('/api', (req, res, next) => {
 });
 
 /** A donor may direct food to one organisation. It is reserved for that organisation for 30 minutes. */
+function customPoint(d) {
+  const lat = Number(d.lat), lng = Number(d.lng);
+  if (d.lat === '' || d.lat == null || d.lng === '' || d.lng == null || !Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return {};
+  return { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+}
 const PHONE_RE = /^[0-9+() -]{7,20}$/;
 const VEHICLES = ['Bike', 'Auto', 'Car', 'Van', 'Mini truck'];
 /** The donor can pick a listed ashram (targetOrgId) or type the details of one that is not on the platform yet. */
@@ -124,7 +129,7 @@ function resolveTarget(db, body, foodType) {
     if (name.length < 2) return { error: 'Enter the name of the ashram or NGO' };
     if (!PHONE_RE.test(phone)) return { error: 'Enter a valid phone number for the ashram so it can be reached' };
     if (address.length < 3) return { error: 'Enter the address of the ashram or NGO' };
-    return { fields: { targetOrgName: name.slice(0, 80), targetOrgCustom: { name: name.slice(0, 80), phone, address: address.slice(0, 140), contactPerson: String(d.contactPerson || '').trim().slice(0, 60) } } };
+    return { fields: { targetOrgName: name.slice(0, 80), targetOrgCustom: { name: name.slice(0, 80), phone, address: address.slice(0, 140), contactPerson: String(d.contactPerson || '').trim().slice(0, 60), ...customPoint(d) } } };
   }
   const o = (db.organizations || []).find((x) => x.id === body.targetOrgId && x.active !== false);
   if (!o) return { error: 'The organisation you chose could not be found' };
@@ -150,16 +155,33 @@ function cleanTransport(t) {
   return { fields: { transport: out } };
 }
 const FAR_KM = 10;
-/** A listed ashram more than FAR_KM from the pickup cannot be served by a volunteer on foot: the donor must bring it or arrange a vehicle. */
+/** Where the food is going, whether the ashram is listed on the platform or typed in by the donor. */
+function targetPoint(db, f) {
+  if (f.targetOrgCustom && typeof f.targetOrgCustom.lat === 'number') return { lat: f.targetOrgCustom.lat, lng: f.targetOrgCustom.lng, name: f.targetOrgName };
+  const o = f.targetOrgId && (db.organizations || []).find((x) => x.id === f.targetOrgId);
+  return o && typeof o.lat === 'number' ? { lat: o.lat, lng: o.lng, name: o.name } : null;
+}
+/** Far deliveries, and any ashram that is not on the platform, need a vehicle or the donor bringing it. */
 function farDeliveryError(db, tgt, loc, tr) {
-  const id = tgt.fields && tgt.fields.targetOrgId;
-  if (!id || !loc) return null;
-  const o = (db.organizations || []).find((x) => x.id === id);
-  if (!o || typeof o.lat !== 'number' || typeof o.lng !== 'number') return null;
-  const d = calculateHaversineDistance(Number(loc.lat), Number(loc.lng), o.lat, o.lng);
+  const f = tgt.fields || {};
+  if (!f.targetOrgName) return null;
   const mode = tr.fields && tr.fields.transport && tr.fields.transport.mode;
-  if (d > FAR_KM && (!mode || mode === 'volunteer')) return `${o.name} is ${d.toFixed(1)} km from your pickup. Please arrange a vehicle or choose "I will bring it myself".`;
+  const byVolunteer = !mode || mode === 'volunteer';
+  if (f.targetOrgCustom && byVolunteer) return 'For an ashram that is not on the platform, please arrange a vehicle or choose "I will bring it myself".';
+  const p = targetPoint(db, f);
+  if (!p || !loc) return null;
+  const d = calculateHaversineDistance(Number(loc.lat), Number(loc.lng), p.lat, p.lng);
+  if (d > FAR_KM && byVolunteer) return `${p.name} is ${d.toFixed(1)} km from your pickup. Please arrange a vehicle or choose "I will bring it myself".`;
   return null;
+}
+/** A donor-run delivery is tracked from "scheduled" to "on_the_way" to "delivered", with the measured distance. */
+function deliveryFields(db, tgt, loc, tr) {
+  const f = tgt.fields || {};
+  const t = tr.fields && tr.fields.transport;
+  if (!f.targetOrgName || !t || !['vehicle', 'self'].includes(t.mode)) return {};
+  const p = targetPoint(db, f);
+  const km = p && loc ? Number(calculateHaversineDistance(Number(loc.lat), Number(loc.lng), p.lat, p.lng).toFixed(1)) : null;
+  return { delivery: { status: 'scheduled', distanceKm: km, etaAt: t.eta || null, vehicle: null } };
 }
 const transportText = (t) => (!t ? '' : t.mode === 'self' ? 'The donor will bring it.' : t.mode === 'volunteer' ? 'A volunteer will be asked to collect it.'
   : `Vehicle: ${t.vehicleType}${t.vehicleNumber ? ' ' + t.vehicleNumber : ''}${t.driverName ? ', driver ' + t.driverName : ''}${t.eta ? ', arriving about ' + new Date(t.eta).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' }) : ''}.`);
@@ -394,6 +416,8 @@ function sanitizeListing(l, user) {
     if (out.transport && out.transport.driverPhone) { const { driverPhone, ...t } = out.transport; out = { ...out, transport: t }; }
     if (out.targetOrgCustom) { const { phone, ...c } = out.targetOrgCustom; out = { ...out, targetOrgCustom: c }; }
   }
+  if (!privileged && out.delivery && out.delivery.vehicle) out = { ...out, delivery: { ...out.delivery, vehicle: null } };
+  if (user && l.targetOrgUserId && l.targetOrgUserId === user.id) out = { ...out, forMe: true };
   if (out.targetOrgUserId) { const { targetOrgUserId, ...rest } = out; out = rest; }
   if (!l.claimedBy || !l.claimedBy.handoverCode) return out;
   const canSee = user && (user.role === USER_ROLES.ADMIN || l.donorId === user.id || isMine(l, user));
@@ -457,6 +481,7 @@ app.post('/api/listings', requireRole(USER_ROLES.DONOR, USER_ROLES.ADMIN), (req,
     source: 'platform',
     ...tgt.fields,
     ...tr.fields,
+    ...deliveryFields(db, tgt, body.location, tr),
     claimedBy: null,
     feedback: null,
     createdAt: new Date().toISOString(),
@@ -782,7 +807,7 @@ const tooMany = (map, ip, max) => overLimit(map, ip, max) || (record(attemptHits
 const ALL_CHECKS = FOOD_SAFETY_CHECKLIST.map((c) => c.id);
 const publicDonation = (l, withPin) => ({
   id: l.id, foodTitle: l.foodTitle, foodType: l.foodType, quantityMeals: l.quantityMeals, status: l.status, useBefore: l.useBefore, createdAt: l.createdAt,
-  address: l.location.address, notes: l.notes || '', targetOrgName: l.targetOrgName || null, targetOrgCustom: l.targetOrgCustom || null, transport: l.transport || null,
+  address: l.location.address, notes: l.notes || '', targetOrgName: l.targetOrgName || null, targetOrgCustom: l.targetOrgCustom || null, transport: l.transport || null, delivery: l.delivery ? { status: l.delivery.status, distanceKm: l.delivery.distanceKm, etaAt: l.delivery.etaAt, departedAt: l.delivery.departedAt || null, deliveredAt: l.delivery.deliveredAt || null } : null,
   claimedBy: l.claimedBy ? { ngoName: l.claimedBy.ngoName, volunteerName: l.claimedBy.volunteerName, volunteerPhone: l.claimedBy.volunteerPhone, claimedAt: l.claimedBy.claimedAt, collectedAt: l.claimedBy.collectedAt } : null,
   handoverCode: withPin && l.status === LISTING_STATUS.CLAIMED && l.claimedBy ? l.claimedBy.handoverCode : null,
 });
@@ -834,7 +859,7 @@ app.post('/api/public/donations', (req, res) => {
     preparedAt: new Date().toISOString(), useBefore: new Date(b.useBefore).toISOString(), status: LISTING_STATUS.POSTED,
     safetyChecklistConfirmed: true, checklistItems: ALL_CHECKS,
     location: { address: String(b.address).trim().slice(0, 140), lat, lng, approximate: !hasPoint },
-    notes: b.notes ? String(b.notes).trim().slice(0, 300) : '', source: 'public-form', donorVerified: false, ...tgt.fields, ...tr.fields,
+    notes: b.notes ? String(b.notes).trim().slice(0, 300) : '', source: 'public-form', donorVerified: false, ...tgt.fields, ...tr.fields, ...deliveryFields(db, tgt, { lat, lng }, tr),
     claimedBy: null, feedback: null, createdAt: new Date().toISOString(),
   };
   db.listings.unshift(listing);
@@ -842,13 +867,85 @@ app.post('/api/public/donations', (req, res) => {
   addNotification(db, { type: 'NEW_LISTING', title: 'New Surplus Food Posted', message: `${listing.donorName} (website) posted ${meals} ${listing.foodType} meals ("${listing.foodTitle}").` });
   notifyTarget(db, listing);
   writeDb(db);
-  res.status(201).json({ message: 'Your food has been posted. NGOs and volunteers nearby can now claim it.', id, token, approximateLocation: !hasPoint, targetOrgName: listing.targetOrgName || null, notified: !!listing.targetOrgName, ashramPhone: listing.targetOrgCustom ? listing.targetOrgCustom.phone : null });
+  res.status(201).json({ message: 'Your food has been posted. NGOs and volunteers nearby can now claim it.', id, token, approximateLocation: !hasPoint, targetOrgName: listing.targetOrgName || null, delivery: listing.delivery || null, notified: !!listing.targetOrgName, ashramPhone: listing.targetOrgCustom ? listing.targetOrgCustom.phone : null });
 });
 
 app.get('/api/public/donations/:id', (req, res) => {
   const l = trackedListing(readDb(), req.params.id, req.query.token);
   if (!l) return res.status(404).json({ error: 'Donation not found' });
   res.json({ donation: publicDonation(l, true) });
+});
+
+// ---------- delivery tracking: the donor, the receiving ashram and admins follow one delivery ----------
+function deliveryAccess(db, req, id, token) {
+  const l = (db.listings || []).find((x) => x.id === id);
+  if (!l || !l.delivery) return null;
+  if (token && (db.tracking || []).some((t) => t.listingId === id && t.h === sha(String(token)))) return { l, who: 'donor' };
+  const u = req.user;
+  if (u) {
+    if (u.role === USER_ROLES.ADMIN) return { l, who: 'admin' };
+    if (l.donorId === u.id) return { l, who: 'donor' };
+    if (l.targetOrgUserId && l.targetOrgUserId === u.id) return { l, who: 'ashram' };
+  }
+  return null;
+}
+function deliveryView(db, l, who) {
+  const p = targetPoint(db, l);
+  const o = l.targetOrgId ? (db.organizations || []).find((x) => x.id === l.targetOrgId) : null;
+  const c = l.targetOrgCustom;
+  return {
+    id: l.id, foodTitle: l.foodTitle, foodType: l.foodType, quantityMeals: l.quantityMeals, weightKg: l.weightKg, status: l.status, useBefore: l.useBefore,
+    pickup: { lat: l.location.lat, lng: l.location.lng, address: l.location.address },
+    target: { name: l.targetOrgName, lat: p ? p.lat : null, lng: p ? p.lng : null, address: c ? c.address : (o && o.address) || '', phone: c ? c.phone : (o && o.phone) || '' },
+    transport: l.transport || null, delivery: l.delivery, donorName: l.donorName, donorPhone: l.donorPhone || '', who,
+  };
+}
+function advanceDelivery(db, l, stage, who) {
+  const dl = l.delivery;
+  if (!['on_the_way', 'delivered'].includes(stage)) return { status: 400, error: 'Unknown delivery step' };
+  if (dl.status === 'delivered') return { status: 409, error: 'This food has already been delivered' };
+  if (l.status === LISTING_STATUS.EXPIRED) return { status: 409, error: 'This donation has expired' };
+  if (stage === 'on_the_way' && who === 'ashram') return { status: 403, error: 'Only the donor can start the delivery' };
+  if (stage === 'on_the_way' && dl.status === 'on_the_way') return { status: 409, error: 'The vehicle is already on the way' };
+  const now = new Date().toISOString();
+  const audience = l.targetOrgUserId ? [l.targetOrgUserId] : [];
+  if (stage === 'on_the_way') {
+    dl.status = 'on_the_way'; dl.departedAt = now;
+    addNotification(db, { type: 'DELIVERY', title: 'Food is on the way', message: `${l.donorName}'s ${l.quantityMeals} meals ("${l.foodTitle}") have left for ${l.targetOrgName}.${dl.distanceKm != null ? ` About ${dl.distanceKm} km away.` : ''}`, channel: 'In-app alert to the ashram', audience });
+  } else {
+    dl.status = 'delivered'; dl.deliveredAt = now; dl.confirmedBy = who; dl.vehicle = null;
+    l.status = LISTING_STATUS.COLLECTED;
+    if (l.claimedBy) l.claimedBy.collectedAt = now;
+    else l.claimedBy = { ngoName: l.targetOrgName, volunteerName: (l.transport && l.transport.driverName) || l.donorName, volunteerPhone: (l.transport && l.transport.driverPhone) || '', claimedAt: dl.departedAt || now, collectedAt: now, viaDonorDelivery: true };
+    addNotification(db, { type: 'COLLECTED', title: 'Food delivered', message: `${l.quantityMeals} meals ("${l.foodTitle}") were delivered to ${l.targetOrgName}.` });
+  }
+  return { ok: true };
+}
+app.get('/api/delivery/:id', (req, res) => {
+  const db = readDb();
+  const a = deliveryAccess(db, req, req.params.id, req.query.token);
+  if (!a) return res.status(404).json({ error: 'Delivery not found, or you do not have access to it' });
+  res.json({ delivery: deliveryView(db, a.l, a.who) });
+});
+app.post('/api/delivery/:id/stage', (req, res) => {
+  const db = readDb();
+  const a = deliveryAccess(db, req, req.params.id, (req.body || {}).token);
+  if (!a) return res.status(404).json({ error: 'Delivery not found, or you do not have access to it' });
+  const r = advanceDelivery(db, a.l, (req.body || {}).stage, a.who);
+  if (!r.ok) return res.status(r.status).json({ error: r.error });
+  writeDb(db);
+  res.json({ delivery: deliveryView(db, a.l, a.who) });
+});
+app.post('/api/delivery/:id/location', (req, res) => {
+  const db = readDb();
+  const a = deliveryAccess(db, req, req.params.id, (req.body || {}).token);
+  if (!a || a.who === 'ashram') return res.status(404).json({ error: 'Delivery not found, or you do not have access to it' });
+  const lat = Number((req.body || {}).lat), lng = Number((req.body || {}).lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ error: 'A valid location is required' });
+  if (a.l.delivery.status !== 'on_the_way') return res.status(409).json({ error: 'Location is shared only while the vehicle is on the way' });
+  a.l.delivery.vehicle = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), at: new Date().toISOString() };
+  writeDb(db);
+  res.json({ ok: true });
 });
 
 app.post('/api/public/donations/:id/withdraw', (req, res) => {

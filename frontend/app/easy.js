@@ -231,7 +231,7 @@ const FOODS = [['utensils', 'f1', 'Steamed Rice, Dal Tadka & Veg Curry', 'Veg'],
 const MEAL_CHOICES = [10, 25, 50, 100, 200];
 const HOUR_CHOICES = [[1.5, '1½'], [2.5, '2½'], [4, '4']];
 const CHECKS = [['c1', 'flame'], ['c2', 'box'], ['c3', 'leaf'], ['c4', 'tag']];
-function newGive() { return { step: 1, food: null, meals: null, hours: null, checks: [false, false, false, false], done: false, sending: false, target: '' }; }
+function newGive() { return { step: 1, food: null, meals: null, hours: null, checks: [false, false, false, false], done: false, sending: false, target: '', veh: '', dist: {}, trackId: '' }; }
 let give = newGive();
 
 function renderGive() {
@@ -241,7 +241,7 @@ function renderGive() {
     return;
   }
   if (give.done) {
-    el.innerHTML = `<div class="panel req-done"><div class="now-ico" style="margin:0 auto;width:60px;height:60px">${ic('check')}</div><h3>${esc(t('doneGive'))}</h3><p class="muted">It is now live on the public website for people nearby.</p><div class="action-row" style="justify-content:center;margin-top:14px"><a class="btn btn-ghost" href="/#food-listings" target="_blank" rel="noopener">See it on the website</a><button class="btn btn-primary" data-give="again">${esc(t('giveMore'))}</button><button class="btn btn-ghost" data-go="mylistings">${esc(navLabel('mylistings', 'My Listings'))}</button></div></div>`;
+    el.innerHTML = `<div class="panel req-done"><div class="now-ico" style="margin:0 auto;width:60px;height:60px">${ic('check')}</div><h3>${esc(t('doneGive'))}</h3><p class="muted">It is now live on the public website for people nearby.</p><div class="action-row" style="justify-content:center;margin-top:14px">${give.trackId ? `<a class="btn btn-primary" href="/track.html?id=${esc(give.trackId)}" target="_blank" rel="noopener">🚚 Track on the map</a>` : ''}<a class="btn btn-ghost" href="/#food-listings" target="_blank" rel="noopener">See it on the website</a><button class="btn btn-primary" data-give="again">${esc(t('giveMore'))}</button><button class="btn btn-ghost" data-go="mylistings">${esc(navLabel('mylistings', 'My Listings'))}</button></div></div>`;
     return;
   }
   const s = give.step;
@@ -256,7 +256,7 @@ function renderGive() {
     if (give.checks.every(Boolean)) body += `<button class="big-cta cta-green" data-give="next"><b>${esc(t('next'))}</b>${ic('arrow')}</button>`;
   }
   if (s === 5) {
-    body = `<div class="panel" id="giveMatches"><p class="muted">Checking which ashrams and NGOs need this…</p></div><div class="panel"><label for="giveWhere">${esc(t('g5'))}</label><input id="giveWhere" class="input big" value="${esc(currentUser.organization || '')}" placeholder="${esc(t('whereHint'))}" />
+    body = `<div class="panel" id="giveMatches"><p class="muted">Checking which ashrams and NGOs need this…</p></div><div id="giveFar"></div><div class="panel"><label for="giveWhere">${esc(t('g5'))}</label><input id="giveWhere" class="input big" value="${esc(currentUser.organization || '')}" placeholder="${esc(t('whereHint'))}" />
       <div class="big-note ${gpsAcc ? 'good' : 'wait'}" style="margin:14px 0 0">${ic('pin')}<span>${esc(t('usingLoc'))}${gpsAcc ? ` (±${Math.round(gpsAcc)} m)` : ''}</span></div></div>
       <button class="big-cta cta-green" data-give="send">${ic('send')}<b>${esc(t('sendFood'))}</b></button>`;
   }
@@ -272,8 +272,21 @@ async function loadGiveMatches() {
   const box = document.getElementById('giveMatches');
   if (!box) return;
   if (!r.ok) { box.innerHTML = ''; return; }
+  give.dist = Object.fromEntries(r.data.matches.map((m) => [m.organization.id, { d: Number(m.distanceKm), name: m.organization.name }]));
   const opt = (id, title, sub) => `<label class="match-opt"><input type="radio" name="giveTarget" value="${esc(id)}" ${give.target === id ? 'checked' : ''} /><span><strong>${esc(title)}</strong><small>${esc(sub)}</small></span></label>`;
   box.innerHTML = `<h3 style="margin-bottom:4px">Where can it go?</h3><p class="muted" style="margin-bottom:10px">${esc(r.data.summary)}</p>${r.data.matches.slice(0, 3).map((m) => opt(m.organization.id, m.organization.name, `${m.organization.type} · ${m.distanceKm} km · ${m.takesAll ? 'can take all' : 'can take ' + m.canTakeKg + ' kg'} · ${m.openNow ? 'open now' : 'closed now'}`)).join('')}${opt('', 'Any nearby team', 'Posted for every NGO and volunteer. Best if you are unsure.')}`;
+  renderGiveFar();
+}
+const WVEH = [['Bike', '🏍️', 15], ['Auto', '🛺', 40], ['Car', '🚗', 60], ['Van', '🚐', 150], ['Mini truck', '🚚', 500]];
+/** Far from the chosen ashram: big picture buttons to arrange a vehicle, as in a food-order app. */
+function renderGiveFar() {
+  const box = document.getElementById('giveFar');
+  if (!box) return;
+  const m = give.target && give.dist[give.target];
+  if (!m || m.d <= 10) { give.veh = ''; box.innerHTML = m ? `<div class="panel"><p class="muted">${esc(m.name)} is ${m.d.toFixed(1)} km away. A volunteer can collect it.</p></div>` : ''; return; }
+  const kg = give.meals * 0.35, sug = (WVEH.find((v) => v[2] >= kg) || WVEH[4])[0];
+  if (!give.veh) give.veh = sug;
+  box.innerHTML = `<div class="panel"><h3>🚚 ${esc(m.name)} is ${m.d.toFixed(1)} km away</h3><p class="muted">Too far for a volunteer to carry about ${Math.round(kg)} kg. Please arrange a vehicle.</p><div class="choice-grid">${WVEH.map(([n, em, cap]) => `<button class="choice ${give.veh === n ? 'on' : ''}" data-give="veh" data-v="${n}"><span class="ci">${em}</span><b>${n}</b><small>up to ${cap} kg</small></button>`).join('')}<button class="choice ${give.veh === 'self' ? 'on' : ''}" data-give="veh" data-v="self"><span class="ci">🙋</span><b>I will bring it</b></button></div></div>`;
 }
 async function sendGive() {
   if (give.sending) return;
@@ -285,10 +298,12 @@ async function sendGive() {
     checklistItems: ['temp_control', 'hygienic_containers', 'no_spoilage', 'allergen_labeled'],
     location: { address: ($('giveWhere') && $('giveWhere').value) || 'My location (GPS)', lat: ngoLocation.lat, lng: ngoLocation.lng },
     ...(give.target ? { targetOrgId: give.target } : {}),
+    ...(give.veh ? { transport: give.veh === 'self' ? { mode: 'self' } : { mode: 'vehicle', vehicleType: give.veh } } : {}),
   } });
   give.sending = false;
   if (!r.ok) return showToast((r.data.details || [r.data.error || 'Could not send']).join(', '));
   lastOwnAction = Date.now();
+  give.trackId = r.data.listing && r.data.listing.delivery ? r.data.listing.id : '';
   give.done = true; renderGive();
 }
 function giveClick(a, el) {
@@ -299,6 +314,7 @@ function giveClick(a, el) {
   else if (a === 'next') give.step = 5;
   else if (a === 'back') give.step = Math.max(1, give.step - 1);
   else if (a === 'again') give = newGive();
+  else if (a === 'veh') { give.veh = el.dataset.v; renderGiveFar(); return; }
   else if (a === 'send') return sendGive();
   renderGive();
 }
@@ -388,4 +404,4 @@ document.addEventListener('DOMContentLoaded', () => {
   setInterval(tickExp2, 30000);
 });
 
-document.addEventListener('change', (ev) => { if (ev.target.name === 'giveTarget') give.target = ev.target.value; });
+document.addEventListener('change', (ev) => { if (ev.target.name === 'giveTarget') { give.target = ev.target.value; give.veh = ''; renderGiveFar(); } });

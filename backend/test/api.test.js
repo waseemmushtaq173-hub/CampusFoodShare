@@ -610,3 +610,38 @@ test('a far delivery to a listed ashram needs a vehicle or the donor bringing it
   assert.equal((await send({ mode: 'vehicle', vehicleType: 'Van', vehicleNumber: 'KA 02 X 1' })).status, 201);
   assert.equal((await send({ mode: 'self' })).status, 201);
 });
+
+test('a delivery is measured, tracked on the map data, and confirmed by the donor or the ashram', async () => {
+  const post = (over) => call('POST', '/api/listings', listing({ location: { address: 'Whitefield', lat: 12.9698, lng: 77.75 }, ...over }), tok.donor);
+  // an ashram typed in by hand needs a vehicle, and its map point is used to measure the distance
+  const ashram = { name: 'Sri Sai Ashram', phone: '+91 80 5550 1234', address: 'Hosur Road, Bengaluru', lat: 12.9, lng: 77.6 };
+  assert.equal((await post({ targetOrgDetails: ashram })).status, 400, 'typed-in ashram with no vehicle is refused');
+  const far = await post({ targetOrgDetails: ashram, transport: { mode: 'vehicle', vehicleType: 'Van', driverName: 'Ravi', driverPhone: '+91 90000 11111' } });
+  assert.equal(far.status, 201);
+  const id = far.data.listing.id;
+  assert.ok(far.data.listing.delivery.distanceKm > 15 && far.data.listing.delivery.status === 'scheduled', 'distance is measured');
+  // who may follow it
+  assert.equal((await call('GET', `/api/delivery/${id}`)).status, 404);
+  assert.equal((await call('GET', `/api/delivery/${id}`, undefined, tok.ngo)).status, 404);
+  const view = (await call('GET', `/api/delivery/${id}`, undefined, tok.donor)).data.delivery;
+  assert.equal(view.target.lat, 12.9);
+  assert.equal(view.who, 'donor');
+  // the vehicle leaves, shares its position, and the food is delivered
+  assert.equal((await call('POST', `/api/delivery/${id}/location`, { lat: 12.95, lng: 77.7 }, tok.donor)).status, 409, 'no location before it leaves');
+  assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'on_the_way' }, tok.donor)).data.delivery.delivery.status, 'on_the_way');
+  assert.equal((await call('POST', `/api/delivery/${id}/location`, { lat: 12.95, lng: 77.7 }, tok.donor)).status, 200);
+  assert.equal((await call('GET', `/api/delivery/${id}`, undefined, tok.donor)).data.delivery.delivery.vehicle.lat, 12.95);
+  const publ = (await call('GET', '/api/listings?status=posted')).data.listings.find((l) => l.id === id);
+  assert.equal(publ.delivery.status, 'on_the_way');
+  assert.equal(publ.delivery.vehicle, null, 'the vehicle position is not public');
+  assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'delivered' }, tok.donor)).data.delivery.status, 'collected');
+  assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'delivered' }, tok.donor)).status, 409);
+  assert.ok((await call('GET', '/api/impact', undefined, tok.admin)).data.notifications.some((n) => n.type === 'COLLECTED' && /Sri Sai Ashram/.test(n.message)));
+  // a listed ashram with an account can follow the delivery and confirm receipt
+  const org = (await call('GET', '/api/organization/me', undefined, tok.ngo)).data;
+  const near = await post({ targetOrgId: (org.organization || org).id, transport: { mode: 'self' }, location: { address: 'Gate 1', lat: 12.97, lng: 77.59 } });
+  assert.equal(near.status, 201);
+  assert.equal((await call('GET', `/api/delivery/${near.data.listing.id}`, undefined, tok.ngo)).data.delivery.who, 'ashram');
+  assert.equal((await call('POST', `/api/delivery/${near.data.listing.id}/stage`, { stage: 'on_the_way' }, tok.ngo)).status, 403, 'only the donor starts the delivery');
+  assert.equal((await call('POST', `/api/delivery/${near.data.listing.id}/stage`, { stage: 'delivered' }, tok.ngo)).data.delivery.status, 'collected');
+});

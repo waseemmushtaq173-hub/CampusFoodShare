@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Track delivery | CampusFoodShare</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Manrope:wght@600;700;800&display=swap" />
+<link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
+<link rel="stylesheet" href="/theme.css" />
+<script src="/config.js"></script>
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;height:100%}
+  body{background:var(--cf-bg);color:var(--cf-ink);font:16px/1.45 var(--cf-font);display:flex;flex-direction:column}
+  header{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 16px;background:#fff;border-bottom:1px solid var(--cf-line)}
+  .brand{font:800 18px var(--cf-display);letter-spacing:-.5px;color:var(--cf-ink);text-decoration:none}.brand b{color:var(--cf-green)}
+  header a.back{font-weight:700;font-size:14px;color:var(--cf-green);text-decoration:none}
+  #map{flex:1 1 44vh;min-height:280px;background:#e8efe9}
+  .sheet{background:#fff;border-radius:24px 24px 0 0;margin-top:-22px;position:relative;z-index:500;padding:18px 18px 28px;box-shadow:0 -12px 40px #18352a1f;max-height:62vh;overflow:auto}
+  .grab{width:44px;height:5px;border-radius:9px;background:var(--cf-line);margin:0 auto 14px}
+  .headline{display:flex;gap:14px;align-items:center}
+  .headline .big{font-size:40px;line-height:1}
+  .headline h1{font:800 22px var(--cf-display);margin:0;letter-spacing:-.5px}
+  .headline p{margin:3px 0 0;color:var(--cf-muted);font-size:14px}
+  .steps{display:grid;grid-template-columns:repeat(3,1fr);margin:18px 0 6px;position:relative}
+  .steps::before{content:"";position:absolute;left:16.6%;right:16.6%;top:25px;height:4px;background:var(--cf-line);border-radius:4px}
+  .steps .fill{position:absolute;left:16.6%;top:25px;height:4px;background:var(--cf-green);border-radius:4px;transition:width .6s}
+  .step{text-align:center;position:relative;z-index:1}
+  .step .dot{width:54px;height:54px;border-radius:50%;background:#fff;border:3px solid var(--cf-line);display:grid;place-items:center;font-size:25px;margin:0 auto 6px;transition:.3s}
+  .step.on .dot{border-color:var(--cf-green);background:var(--cf-mint);box-shadow:0 0 0 5px #287b5020}
+  .step.done .dot{background:var(--cf-green);border-color:var(--cf-green);color:#fff}
+  .step span{font-weight:700;font-size:13px}
+  .facts{display:grid;gap:10px;margin:16px 0}
+  .fact{display:flex;align-items:center;gap:12px;background:var(--cf-cream);border:1px solid var(--cf-line);border-radius:16px;padding:12px 14px}
+  .fact .ic{font-size:26px;width:36px;text-align:center}
+  .fact div{flex:1;min-width:0}.fact b{display:block;font-size:15px}.fact small{color:var(--cf-muted);font-size:13px}
+  .call{flex:none;background:var(--cf-green);color:#fff;text-decoration:none;font-weight:700;border-radius:14px;padding:11px 16px;font-size:15px}
+  .actions{display:grid;gap:10px;margin-top:6px}
+  button.go{border:0;border-radius:18px;min-height:62px;font:800 19px var(--cf-display);cursor:pointer;background:var(--cf-green);color:#fff;box-shadow:0 10px 24px #287b5033;display:flex;gap:10px;align-items:center;justify-content:center}
+  button.go.alt{background:#fff;color:var(--cf-green);border:2px solid var(--cf-green);box-shadow:none}
+  button.go:disabled{opacity:.6}
+  .share{display:flex;gap:12px;align-items:center;background:#fff7e8;border:1px solid #f0dcb4;border-radius:16px;padding:12px 14px;font-size:14px;font-weight:600;color:#6d4a10}
+  .share input{width:22px;height:22px}
+  .live{display:inline-block;background:#e7f5ea;color:var(--cf-green);font-weight:700;font-size:12px;border-radius:99px;padding:3px 10px;margin-left:6px}
+  .pin{width:44px;height:44px;border-radius:50%;background:#fff;border:3px solid var(--cf-green);display:grid;place-items:center;font-size:22px;box-shadow:0 6px 16px #18352a40}
+  .pin.v{background:var(--cf-green);border-color:#fff;font-size:24px}
+  .err{padding:40px 22px;text-align:center}.err .big{font-size:56px}.err a{display:inline-block;margin-top:14px;color:#fff;background:var(--cf-green);text-decoration:none;font-weight:700;border-radius:14px;padding:14px 22px}
+  .toast{position:fixed;left:50%;bottom:22px;transform:translateX(-50%);background:var(--cf-ink);color:#fff;padding:12px 18px;border-radius:14px;font-weight:600;z-index:2000}
+</style>
+</head>
+<body>
+<header><a class="brand" href="/">Campus<b>FoodShare</b></a><a class="back" href="/#my-donations">&larr; Back</a></header>
+<div id="map"></div>
+<div class="sheet" id="sheet"><div class="grab"></div><p style="text-align:center;color:var(--cf-muted)">Loading your delivery…</p></div>
+<script src="/vendor/leaflet/leaflet.js"></script>
+<script>
+(() => {
+  const API = (window.CFS_API || '').replace(/\/+$/, '');
+  const q = new URLSearchParams(location.search);
+  const id = q.get('id') || '', token = q.get('token') || '';
+  const $ = (s) => document.querySelector(s);
+  const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const authToken = () => { try { return localStorage.getItem('cf_token'); } catch (e) { return null; } };
+  async function api(path, opts = {}) {
+    const headers = { 'Content-Type': 'application/json' };
+    const t = authToken(); if (t) headers.Authorization = `Bearer ${t}`;
+    try {
+      const res = await fetch(API + path, { method: opts.method || 'GET', headers, body: opts.body ? JSON.stringify(opts.body) : undefined });
+      let data = {}; try { data = await res.json(); } catch (e) { /* empty */ }
+      return { ok: res.ok, status: res.status, data };
+    } catch (e) { return { ok: false, status: 0, data: { error: 'Cannot reach the server. Please check your internet.' } }; }
+  }
+  const toast = (m) => { const t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(() => t.remove(), 3500); };
+
+  /* ── map ── */
+  const map = L.map('map', { zoomControl: true, attributionControl: true }).setView([12.9716, 77.5946], 12);
+  const tiles = [
+    ['https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' }],
+    ['https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' }],
+  ];
+  let tIdx = 0, tLayer = null, tErr = 0;
+  function setTiles() { if (tLayer) map.removeLayer(tLayer); tLayer = L.tileLayer(tiles[tIdx][0], tiles[tIdx][1]).addTo(map); tErr = 0; tLayer.on('tileerror', () => { if (++tErr > 6 && tIdx < tiles.length - 1) { tIdx += 1; setTiles(); } }); }
+  setTiles();
+  const icon = (emoji, cls = '') => L.divIcon({ html: `<div class="pin ${cls}">${emoji}</div>`, className: '', iconSize: [44, 44], iconAnchor: [22, 22] });
+  let mPickup = null, mTarget = null, mVeh = null, line = null, fitted = false;
+
+  const hav = (a, b) => { const R = 6371, r = (x) => (x * Math.PI) / 180; const dl = r(b.lat - a.lat), dg = r(b.lng - a.lng); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  let D = null, route = null, routeKey = '', share = false, watchId = null, lastSent = 0, firstLoad = true;
+
+  /* real road route (OSRM public server), straight line as a fallback */
+  async function loadRoute() {
+    const p = D.pickup, t = D.target;
+    if (t.lat == null) { route = null; return; }
+    const key = `${p.lat},${p.lng}>${t.lat},${t.lng}`;
+    if (key === routeKey) return;
+    routeKey = key;
+    const straight = () => ({ coords: [[p.lat, p.lng], [t.lat, t.lng]], km: hav(p, t) * 1.3, min: (hav(p, t) * 1.3 / 25) * 60, real: false });
+    try {
+      const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 6000);
+      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lng},${p.lat};${t.lng},${t.lat}?overview=full&geometries=geojson`, { signal: ac.signal });
+      clearTimeout(to);
+      const j = await r.json();
+      const rt = j.routes && j.routes[0];
+      route = rt ? { coords: rt.geometry.coordinates.map(([lng, lat]) => [lat, lng]), km: rt.distance / 1000, min: rt.duration / 60, real: true } : straight();
+    } catch (e) { route = straight(); }
+    if (line) map.removeLayer(line);
+    line = L.polyline(route.coords, { color: '#287b50', weight: 6, opacity: .85, dashArray: route.real ? null : '8 10' }).addTo(map);
+  }
+  function along(coords, f) {
+    const seg = []; let total = 0;
+    for (let i = 1; i < coords.length; i++) { const d = hav({ lat: coords[i - 1][0], lng: coords[i - 1][1] }, { lat: coords[i][0], lng: coords[i][1] }); seg.push(d); total += d; }
+    let want = total * f;
+    for (let i = 0; i < seg.length; i++) {
+      if (want <= seg[i] || i === seg.length - 1) { const k = seg[i] ? Math.min(1, want / seg[i]) : 0; return { lat: coords[i][0] + (coords[i + 1][0] - coords[i][0]) * k, lng: coords[i][1] + (coords[i + 1][1] - coords[i][1]) * k }; }
+      want -= seg[i];
+    }
+    return { lat: coords[0][0], lng: coords[0][1] };
+  }
+  function vehicle() {
+    const dl = D.delivery, p = D.pickup, t = D.target;
+    if (dl.status === 'delivered' && t.lat != null) return { lat: t.lat, lng: t.lng, f: 1 };
+    if (dl.status === 'scheduled') return { lat: p.lat, lng: p.lng, f: 0 };
+    const v = dl.vehicle;
+    if (v && Date.now() - Date.parse(v.at) < 180000) { const total = route ? route.km : 0; const f = total ? Math.max(0, Math.min(.99, 1 - hav(v, t) / total)) : .5; return { lat: v.lat, lng: v.lng, live: true, f }; }
+    if (!route) return { lat: p.lat, lng: p.lng, f: 0 };
+    const dep = Date.parse(dl.departedAt) || Date.now();
+    const f = Math.min(.97, Math.max(0, (Date.now() - dep) / ((route.min || 10) * 60000)));
+    return { ...along(route.coords, f), f };
+  }
+
+  /* ── screen ── */
+  const STEP = { scheduled: 0, on_the_way: 1, delivered: 2 };
+  function tel(n) { return String(n || '').replace(/[^\d+]/g, ''); }
+  function render() {
+    const dl = D.delivery, st = STEP[dl.status], v = vehicle();
+    const heads = {
+      scheduled: ['🍲', 'Food is packed and waiting', D.who === 'ashram' ? 'The donor will start the delivery soon.' : 'Press the big green button when the vehicle leaves.'],
+      on_the_way: ['🚚', `On the way to ${D.target.name}`, v.live ? 'Live location from the driver\'s phone' : 'Estimated position on the road'],
+      delivered: ['✅', 'Delivered. Thank you!', `${D.quantityMeals} meals reached ${D.target.name}.`],
+    }[dl.status];
+    const left = route && dl.status === 'on_the_way' ? Math.max(0, Math.round(route.min * (1 - v.f))) : null;
+    const km = route ? route.km.toFixed(1) : (dl.distanceKm != null ? dl.distanceKm : '–');
+    const t = D.transport;
+    const vehTxt = t && t.mode === 'vehicle' ? `${t.vehicleType}${t.vehicleNumber ? ' ' + t.vehicleNumber : ''}` : t && t.mode === 'self' ? 'The donor brings it' : 'Volunteer pickup';
+    const eta = dl.etaAt ? new Date(dl.etaAt).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : '';
+    const canSteer = D.who === 'donor' || D.who === 'admin';
+    let actions = '';
+    if (dl.status !== 'delivered') {
+      if (canSteer && dl.status === 'scheduled') actions += '<button class="go" data-stage="on_the_way">🚚 Vehicle has left</button>';
+      if (canSteer && dl.status === 'on_the_way') actions += `<label class="share"><input type="checkbox" id="share" ${share ? 'checked' : ''}/> 📍 Share this phone's location so everyone can see the vehicle move</label>`;
+      actions += D.who === 'ashram' ? '<button class="go" data-stage="delivered">✅ We received the food</button>' : `<button class="go ${dl.status === 'scheduled' ? 'alt' : ''}" data-stage="delivered">✅ Food delivered</button>`;
+    } else actions = '<a class="call" style="text-align:center;padding:16px" href="/">Share more food</a>';
+    const dphone = t && t.driverPhone;
+    $('#sheet').innerHTML = `<div class="grab"></div>
+      <div class="headline"><div class="big">${heads[0]}</div><div><h1>${esc(heads[1])}</h1><p>${esc(heads[2])}${v.live ? '<span class="live">● LIVE</span>' : ''}</p></div></div>
+      <div class="steps"><div class="fill" style="width:${st * 33.4}%"></div>
+        ${['🍲|Packed', '🚚|On the way', '🏠|Delivered'].map((s, i) => { const [e, l] = s.split('|'); const dn = i < st || dl.status === 'delivered'; return `<div class="step ${dn ? 'done' : i === st ? 'on' : ''}"><div class="dot">${dn ? '✓' : e}</div><span>${l}</span></div>`; }).join('')}</div>
+      <div class="facts">
+        <div class="fact"><div class="ic">📏</div><div><b>${km} km by road${left != null ? ` · about ${left} min left` : route ? ` · about ${Math.round(route.min)} min` : ''}</b><small>${esc(D.pickup.address)} → ${esc(D.target.name)}${eta ? ' · planned arrival ' + eta : ''}</small></div></div>
+        <div class="fact"><div class="ic">${t && t.mode === 'vehicle' ? '🚚' : '🙋'}</div><div><b>${esc(vehTxt)}</b><small>${esc(D.quantityMeals)} meals${D.weightKg ? ' · ' + esc(D.weightKg) + ' kg' : ''} · ${esc(D.foodTitle)}</small></div>${dphone ? `<a class="call" href="tel:${esc(tel(dphone))}">📞 Driver</a>` : ''}</div>
+        <div class="fact"><div class="ic">🏠</div><div><b>${esc(D.target.name)}</b><small>${esc(D.target.address || 'Address not given')}</small></div>${D.target.phone ? `<a class="call" href="tel:${esc(tel(D.target.phone))}">📞 Call</a>` : ''}</div>
+        ${D.who === 'ashram' && D.donorPhone ? `<div class="fact"><div class="ic">🍲</div><div><b>${esc(D.donorName)}</b><small>Donor</small></div><a class="call" href="tel:${esc(tel(D.donorPhone))}">📞 Call</a></div>` : ''}
+      </div><div class="actions">${actions}</div>`;
+    drawMap(v);
+    const sh = $('#share'); if (sh) sh.onchange = () => { share = sh.checked; try { sessionStorage.setItem('cf_share', share ? '1' : '0'); } catch (e) { /* ignore */ } syncShare(); };
+    document.querySelectorAll('[data-stage]').forEach((b) => { b.onclick = () => stage(b.dataset.stage, b); });
+  }
+  function drawMap(v) {
+    const p = D.pickup, t = D.target;
+    if (!mPickup) mPickup = L.marker([p.lat, p.lng], { icon: icon('🍲') }).addTo(map).bindTooltip('Pickup');
+    if (t.lat != null && !mTarget) mTarget = L.marker([t.lat, t.lng], { icon: icon('🏠') }).addTo(map).bindTooltip(t.name);
+    if (!mVeh) mVeh = L.marker([v.lat, v.lng], { icon: icon('🚚', 'v'), zIndexOffset: 500 }).addTo(map);
+    mVeh.setLatLng([v.lat, v.lng]);
+    map.invalidateSize();
+    const pts = [[p.lat, p.lng]]; if (t.lat != null) pts.push([t.lat, t.lng]);
+    const key = line ? 'route' : 'pts';
+    if (fitted !== key) { fitted = key; map.fitBounds(line ? line.getBounds().pad(0.25) : L.latLngBounds(pts).pad(0.3)); }
+  }
+  if (window.ResizeObserver) new ResizeObserver(() => map.invalidateSize()).observe(document.getElementById('map'));
+  async function stage(s, btn) {
+    btn.disabled = true;
+    const r = await api(`/api/delivery/${encodeURIComponent(id)}/stage`, { method: 'POST', body: { stage: s, token } });
+    if (!r.ok) { toast(r.data.error || 'Something went wrong'); btn.disabled = false; return; }
+    if (s === 'on_the_way') { try { share = sessionStorage.getItem('cf_share') !== '0'; } catch (e) { share = true; } }
+    toast(s === 'delivered' ? 'Marked as delivered. Thank you!' : 'Marked as on the way');
+    await load();
+  }
+  function syncShare() {
+    if (share && D && D.delivery.status === 'on_the_way' && navigator.geolocation && watchId == null) {
+      watchId = navigator.geolocation.watchPosition((pos) => {
+        if (Date.now() - lastSent < 8000) return; lastSent = Date.now();
+        api(`/api/delivery/${encodeURIComponent(id)}/location`, { method: 'POST', body: { lat: pos.coords.latitude, lng: pos.coords.longitude, token } });
+      }, () => toast('Allow location access to share the vehicle position'), { enableHighAccuracy: true, maximumAge: 5000 });
+    } else if ((!share || !D || D.delivery.status !== 'on_the_way') && watchId != null) { navigator.geolocation.clearWatch(watchId); watchId = null; }
+  }
+  async function load() {
+    const r = await api(`/api/delivery/${encodeURIComponent(id)}?token=${encodeURIComponent(token)}`);
+    if (!r.ok) {
+      if (firstLoad) $('#sheet').innerHTML = `<div class="err"><div class="big">🔒</div><h1>We could not open this delivery</h1><p>Open it from your tracking link, or sign in as the donor or the ashram.</p><a href="/app/?signin=1">Sign in</a></div>`;
+      return;
+    }
+    D = r.data.delivery;
+    if (firstLoad) { try { share = sessionStorage.getItem('cf_share') !== '0'; } catch (e) { share = true; } }
+    await loadRoute();
+    firstLoad = false;
+    render(); syncShare();
+  }
+  load();
+  setInterval(() => { if (D) { if (D.delivery.status === 'on_the_way') render(); } }, 4000);
+  setInterval(load, 8000);
+  try { new EventSource(API + '/api/stream').addEventListener('update', load); } catch (e) { /* polling still works */ }
+})();
+</script>
+</body>
+</html>

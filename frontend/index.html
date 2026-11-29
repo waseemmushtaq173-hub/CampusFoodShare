@@ -6,6 +6,7 @@
   <meta name="description" content="Share surplus campus food with NGOs, volunteers and people in need. Donate in a minute, with no account." />
   <title>CampusFoodShare | Share food, spread hope</title>
   <link rel="stylesheet" href="site.css" />
+  <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="/theme.css" />
   <script src="/config.js"></script>
 </head>
@@ -87,6 +88,7 @@
             <label>Pickup deadline *<input name="useBefore" required type="datetime-local" /></label>
             <label class="full">Pickup location *<input name="address" required maxlength="140" placeholder="Building, campus or street" /></label>
             <div class="full geo-row"><button type="button" class="button ghost" id="geo-btn">Use my current location</button><span id="geo-status" class="geo-status">Optional. Without it we show your pickup as near the campus centre.</span></div>
+            <div class="full"><div id="pick-map" class="pick-map" aria-label="Map to place the pickup pin"></div><p class="soft" style="margin:6px 0 0">Tap the map, or drag the 🍲 pin, to mark exactly where the food is.</p></div>
             <div class="full match-panel" id="match-panel" hidden>
               <div class="mp-head"><strong>Where can you donate this?</strong><span id="mp-sub"></span><select id="mp-type" aria-label="Show only"><option value="">All kinds</option><option>Ashram</option><option>Old-age home</option><option>Orphanage</option><option>Shelter</option><option>Community kitchen</option><option>Hostel</option></select></div>
               <div id="mp-list" class="mp-list"></div>
@@ -100,6 +102,7 @@
                 <label>Ashram or NGO name *<input id="cf-name" maxlength="80" placeholder="e.g. Sri Sai Seva Ashram" /></label>
                 <label>Their phone number *<input id="cf-phone" type="tel" maxlength="20" placeholder="Number we can call" /></label>
                 <label class="full">Their address *<input id="cf-address" maxlength="140" placeholder="Street, area, city" /></label>
+                <div class="full geo-row"><button type="button" class="button ghost" id="cf-find">📍 Find it on the map</button><span id="cf-geo" class="geo-status">We use the address to measure the distance.</span></div>
                 <label>Contact person<input id="cf-person" maxlength="60" placeholder="Optional" /></label>
               </div>
             </fieldset>
@@ -193,6 +196,7 @@
     </section>
   </main>
   <footer><a class="brand" href="#home"><span class="brand-mark">🍃</span><span>Campus<span class="brand-green">FoodShare</span></span></a><p>Sharing surplus. Supporting communities. Reducing waste.</p><small>Student project • Waseem Mushtaq Mir &amp; Harsha S • Guide: AT Sangeeta • <a href="/app/">Platform</a> • <a href="/system.html">Backend console</a></small></footer>
+  <script src="/vendor/leaflet/leaflet.js"></script>
   <script src="site.js"></script>
 </body>
 </html>

@@ -88,7 +88,7 @@
       return `<article class="listing-card ${fresh.includes(l.id) ? 'fresh' : ''}">
         <div class="listing-top"><div class="food-emoji">${EMOJI[l.foodType] || '🍲'}</div><span class="status">${fresh.includes(l.id) ? 'Just posted' : 'Available'}</span></div>
         <h3>${esc(l.foodTitle)}</h3><div class="food-meta">${esc(l.foodType)}${l.notes ? ' • ' + esc(l.notes) : ''}</div>
-        <div class="listing-details"><span>▦ <b>${esc(l.quantityMeals)} meals</b>${l.weightKg ? ` (${esc(l.weightKg)} kg)` : ''}</span><span>◷ Pickup by <b>${esc(when(l.useBefore))}</b></span><span>⌖ ${esc(l.location.address)}</span>${typeof l.distanceKm === 'number' ? `<span>➜ <b>${km(l.distanceKm)}</b> ${from}</span>` : ''}${l.targetOrgName && (l.targetOrgCustom || Date.parse(l.directedUntil) > Date.now()) ? `<span>★ ${l.targetOrgCustom ? 'Going to' : 'Reserved for'} <b>${esc(l.targetOrgName)}</b></span>` : ''}${l.transport ? `<span>🚚 ${esc(transportText(l.transport))}</span>` : ''}</div>
+        <div class="listing-details"><span>▦ <b>${esc(l.quantityMeals)} meals</b>${l.weightKg ? ` (${esc(l.weightKg)} kg)` : ''}</span><span>◷ Pickup by <b>${esc(when(l.useBefore))}</b></span><span>⌖ ${esc(l.location.address)}</span>${typeof l.distanceKm === 'number' ? `<span>➜ <b>${km(l.distanceKm)}</b> ${from}</span>` : ''}${l.targetOrgName && (l.targetOrgCustom || Date.parse(l.directedUntil) > Date.now()) ? `<span>★ ${l.targetOrgCustom ? 'Going to' : 'Reserved for'} <b>${esc(l.targetOrgName)}</b></span>` : ''}${l.transport ? `<span>🚚 ${esc(transportText(l.transport))}</span>` : ''}${l.delivery && l.delivery.status === 'on_the_way' ? '<span>🟢 <b>On the way now</b></span>' : ''}</div>
         <div class="listing-bottom"><span class="donor">Shared by ${esc(l.donorName)}</span><span class="btn-row">${phone ? `<a class="contact-btn" href="tel:${esc(phone)}">Call ↗</a>` : ''}<a class="contact-btn alt" href="${dir}" target="_blank" rel="noopener">Directions</a></span></div>
       </article>`;
     }).join('') || '<p class="empty-note">No food is listed right now. <a href="#donate">Be the first to share</a>.</p>';
@@ -133,41 +133,102 @@
 
   let point = null;
   let chosenOrg = '';
-  let matchInfo = {}, farFor = '';
+  let matchInfo = {}, farFor = '', customPoint = null;
+  const CAMPUS = { lat: 12.9716, lng: 77.5946 };
   const FAR_KM = 10;
   const VEH = { Bike: { icon: '🏍️', kg: 15, kmh: 30 }, Auto: { icon: '🛺', kg: 40, kmh: 25 }, Car: { icon: '🚗', kg: 60, kmh: 30 }, Van: { icon: '🚐', kg: 150, kmh: 28 }, 'Mini truck': { icon: '🚚', kg: 500, kmh: 25 } };
   const suggestVehicle = (kg) => Object.keys(VEH).find((k) => VEH[k].kg >= kg) || 'Mini truck';
-  const farInfo = () => { const m = chosenOrg && matchInfo[chosenOrg]; return m && m.d > FAR_KM ? m : null; };
+  const kmBetween = (a, b) => { const R = 6371, r = (x) => (x * Math.PI) / 180; const dl = r(b.lat - a.lat), dg = r(b.lng - a.lng); const h = Math.sin(dl / 2) ** 2 + Math.cos(r(a.lat)) * Math.cos(r(b.lat)) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
+  const pickup = () => point || CAMPUS;
+  /** Distance from the pickup to the chosen ashram, listed or typed in. */
+  const measured = () => {
+    if ($('#custom-toggle').checked) return customPoint ? { d: kmBetween(pickup(), customPoint), name: $('#cf-name').value.trim() || 'The ashram', p: customPoint } : null;
+    const m = chosenOrg && matchInfo[chosenOrg];
+    return m ? { d: kmBetween(pickup(), m.p || pickup()), name: m.name, p: m.p } : null;
+  };
+  const farInfo = () => { const m = measured(); return m && m.d > FAR_KM ? m : null; };
   function checkCapacity() {
     const kg = kgFromForm(), v = $('#tv-type').value, w = $('#v-warn');
     if (kg > VEH[v].kg) { w.hidden = false; w.textContent = `A ${v.toLowerCase()} carries about ${VEH[v].kg} kg and you have ${Math.round(kg)} kg. Choose ${suggestVehicle(kg)} or bigger.`; } else w.hidden = true;
   }
   function setVehicle(v) { $('#tv-type').value = v; $('#v-chips').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.v === v)); checkCapacity(); }
+
+  /* map: drop the pickup pin, see the ashram and the distance */
+  const TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
+  const pm = L.map('pick-map', { scrollWheelZoom: false }).setView([CAMPUS.lat, CAMPUS.lng], 12);
+  L.tileLayer(TILE, { maxZoom: 19, attribution: 'Tiles &copy; Esri' }).addTo(pm);
+  const pin = (e) => L.divIcon({ html: `<div class="pm-pin">${e}</div>`, className: '', iconSize: [38, 38], iconAnchor: [19, 19] });
+  const pmPickup = L.marker([CAMPUS.lat, CAMPUS.lng], { icon: pin('🍲'), draggable: true }).addTo(pm);
+  let pmTarget = null, pmLine = null;
+  function setPoint(lat, lng) {
+    point = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)) };
+    pmPickup.setLatLng([point.lat, point.lng]);
+    const st = $('#geo-status'); st.textContent = 'Pin placed. Volunteers will get directions to this spot.'; st.classList.add('ok');
+    updateMatches(); updateFar();
+  }
+  pm.on('click', (e) => setPoint(e.latlng.lat, e.latlng.lng));
+  pmPickup.on('dragend', () => { const p = pmPickup.getLatLng(); setPoint(p.lat, p.lng); });
+  function drawMap() {
+    if (pmTarget) { pm.removeLayer(pmTarget); pmTarget = null; }
+    if (pmLine) { pm.removeLayer(pmLine); pmLine = null; }
+    const m = measured(), a = pickup();
+    if (m && m.p) {
+      pmTarget = L.marker([m.p.lat, m.p.lng], { icon: pin('🏠') }).addTo(pm).bindTooltip(m.name);
+      pmLine = L.polyline([[a.lat, a.lng], [m.p.lat, m.p.lng]], { color: '#287b50', weight: 4, dashArray: '6 8' }).addTo(pm);
+      pm.fitBounds(L.latLngBounds([[a.lat, a.lng], [m.p.lat, m.p.lng]]).pad(0.3));
+    }
+  }
   function updateFar() {
-    const box = $('#far-box'), m = farInfo();
-    if (!m) { box.hidden = true; farFor = ''; return; }
-    const kg = kgFromForm(), v = suggestVehicle(kg), mins = Math.round((m.d / VEH[v].kmh) * 60) + 10;
-    box.hidden = false;
-    box.innerHTML = `<div class="far-ico">🚚</div><div><strong>${esc(m.name)} is ${m.d.toFixed(1)} km from your pickup.</strong><p>That is too far for a volunteer on foot to carry ${Math.round(kg)} kg. Please arrange a vehicle. Suggested: <b>${VEH[v].icon} ${esc(v)}</b>, about ${mins} min including loading.</p></div>`;
-    if (farFor !== chosenOrg) {
-      farFor = chosenOrg;
+    const box = $('#far-box'), m = measured();
+    drawMap();
+    if (!m) { box.hidden = true; box.classList.remove('near'); farFor = ''; return; }
+    const kg = kgFromForm() || 0, v = suggestVehicle(kg), far = m.d > FAR_KM;
+    const mins = Math.round(((m.d * 1.3) / VEH[v].kmh) * 60) + 10;
+    box.hidden = false; box.classList.toggle('near', !far);
+    box.innerHTML = far
+      ? `<div class="far-ico">🚚</div><div><strong>${esc(m.name)} is ${m.d.toFixed(1)} km from your pickup.</strong><p>That is too far for a volunteer on foot to carry ${Math.round(kg)} kg. Please arrange a vehicle. Suggested: <b>${VEH[v].icon} ${esc(v)}</b>, about ${mins} min including loading.</p></div>`
+      : `<div class="far-ico">📍</div><div><strong>${esc(m.name)} is ${m.d.toFixed(1)} km from your pickup.</strong><p>About ${Math.round(((m.d * 1.3) / 25) * 60) + 5} min by road. A volunteer can collect it, or you can bring it yourself.</p></div>`;
+    const key = chosenOrg || `custom:${customPoint && customPoint.lat}`;
+    if (far && farFor !== key) {
+      farFor = key;
       form.querySelector('input[name="tmode"][value="vehicle"]').checked = true;
       $('#vehicle-box').hidden = false; setVehicle(v);
       if (!$('#tv-eta').value) $('#tv-eta').value = local(new Date(Date.now() + (mins + 20) * 60000));
     }
   }
+
+  /* an ashram typed in by hand: find it on the map so the distance can be measured */
+  async function findAshram() {
+    const addr = $('#cf-address').value.trim(), st = $('#cf-geo');
+    if (addr.length < 4) { st.textContent = 'Type the ashram address first.'; return; }
+    st.textContent = 'Finding it on the map…'; st.classList.remove('ok'); customPoint = null;
+    try {
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=' + encodeURIComponent(addr), { headers: { Accept: 'application/json' } });
+      const g = await r.json();
+      if (g[0]) { customPoint = { lat: Number(Number(g[0].lat).toFixed(5)), lng: Number(Number(g[0].lon).toFixed(5)) }; st.textContent = 'Found: ' + String(g[0].display_name).split(',').slice(0, 3).join(',') + '.'; st.classList.add('ok'); }
+      else st.textContent = 'We could not find that address. Add the area and city, for example "Hosur Road, Bengaluru".';
+    } catch (e) { st.textContent = 'Map search is not reachable right now. You can still post with a vehicle.'; }
+    updateFar();
+  }
   const customToggle = $('#custom-toggle'), customBox = $('#custom-org'), vehicleBox = $('#vehicle-box');
   customToggle.addEventListener('change', () => {
     customBox.hidden = !customToggle.checked;
-    if (customToggle.checked) { chosenOrg = ''; const any = $('#mp-list').querySelector('input[value=""]'); if (any) any.checked = true; }
+    if (customToggle.checked) {
+      chosenOrg = ''; const any = $('#mp-list').querySelector('input[value=""]'); if (any) any.checked = true;
+      if (form.querySelector('input[name="tmode"]:checked').value === 'volunteer') { form.querySelector('input[name="tmode"][value="vehicle"]').checked = true; vehicleBox.hidden = false; }
+    }
+    updateFar();
   });
+  $('#cf-find').addEventListener('click', findAshram);
+  $('#cf-address').addEventListener('change', findAshram);
+  $('#cf-address').addEventListener('input', () => { customPoint = null; $('#cf-geo').textContent = 'We use the address to measure the distance.'; });
   $('#v-chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setVehicle(b.dataset.v); });
   form.elements.quantity.addEventListener('input', checkCapacity);
   $('#v-chips button[data-v="Mini truck"]').classList.add('on');
   form.querySelectorAll('input[name="tmode"]').forEach((r) => r.addEventListener('change', () => { vehicleBox.hidden = form.querySelector('input[name="tmode"]:checked').value !== 'vehicle'; }));
   function readSend() {
     const out = {};
-    if (customToggle.checked) out.targetOrgDetails = { name: $('#cf-name').value.trim(), phone: $('#cf-phone').value.trim(), address: $('#cf-address').value.trim(), contactPerson: $('#cf-person').value.trim() };
+    if (customToggle.checked) out.targetOrgDetails = { name: $('#cf-name').value.trim(), phone: $('#cf-phone').value.trim(), address: $('#cf-address').value.trim(), contactPerson: $('#cf-person').value.trim(), ...(customPoint || {}) };
     const mode = form.querySelector('input[name="tmode"]:checked').value;
     out.transport = mode === 'vehicle'
       ? { mode, vehicleType: $('#tv-type').value, vehicleNumber: $('#tv-number').value.trim(), driverName: $('#tv-driver').value.trim(), driverPhone: $('#tv-phone').value.trim(), ...($('#tv-eta').value ? { eta: new Date($('#tv-eta').value).toISOString() } : {}) }
@@ -180,7 +241,7 @@
     if (!navigator.geolocation) { status.textContent = 'Location is not available in this browser. We will use the campus centre.'; return; }
     status.textContent = 'Finding your location…';
     navigator.geolocation.getCurrentPosition(
-      (pos) => { point = { lat: Number(pos.coords.latitude.toFixed(5)), lng: Number(pos.coords.longitude.toFixed(5)) }; status.textContent = `Location saved (±${Math.round(pos.coords.accuracy)} m). Volunteers will get directions to this spot.`; status.classList.add('ok'); updateMatches(); },
+      (pos) => { point = { lat: Number(pos.coords.latitude.toFixed(5)), lng: Number(pos.coords.longitude.toFixed(5)) }; status.textContent = `Location saved (±${Math.round(pos.coords.accuracy)} m). Volunteers will get directions to this spot.`; status.classList.add('ok'); pmPickup.setLatLng([point.lat, point.lng]); pm.setView([point.lat, point.lng], 14); updateMatches(); updateFar(); },
       () => { point = null; status.textContent = 'We could not get your location. Allow location access, or just continue: we will use the campus centre.'; },
       { enableHighAccuracy: true, timeout: 12000 }
     );
@@ -207,7 +268,7 @@
     $('#mp-sub').textContent = `${d.request.kg} kg ≈ ${d.request.meals} meals${type ? ' • ' + type : ''}${point ? '' : ' • distance from the campus centre'}`;
     const top = d.matches.slice(0, 4);
     if (!top.some((m) => m.organization.id === chosenOrg)) chosenOrg = '';
-    matchInfo = Object.fromEntries(d.matches.map((m) => [m.organization.id, { d: Number(m.distanceKm), name: m.organization.name }]));
+    matchInfo = Object.fromEntries(d.matches.map((m) => [m.organization.id, { d: Number(m.distanceKm), name: m.organization.name, p: m.organization.lat != null ? { lat: m.organization.lat, lng: m.organization.lng } : null }]));
     setTimeout(updateFar, 0);
     const opt = (id, title, body, checked) => `<label class="mp-card ${checked ? 'on' : ''}"><input type="radio" name="targetOrg" value="${esc(id)}" ${checked ? 'checked' : ''} /><span class="mp-body"><span class="mp-title">${title}</span>${body}</span></label>`;
     $('#mp-list').innerHTML = top.map((m, i) => {
@@ -285,6 +346,7 @@
     ev.preventDefault();
     if (!form.reportValidity()) return;
     if (!form.elements.safetyConfirmed.checked) return showError('Please confirm the food safety statement before posting.');
+    if (customToggle.checked && form.querySelector('input[name="tmode"]:checked').value === 'volunteer') return showError('For an ashram that is not on the platform, please arrange a vehicle or choose "I will bring it myself".');
     { const far = farInfo(); if (far && form.querySelector('input[name="tmode"]:checked').value === 'volunteer') return showError(`${far.name} is ${far.d.toFixed(1)} km from your pickup. Please arrange a vehicle or choose "I will bring it myself".`); }
     const f = form.elements;
     const body = {
@@ -311,12 +373,13 @@
     if (!r.ok) return showError((r.data.details || [r.data.error || 'Something went wrong. Please try again.']).join('. '));
     const d = r.data;
     const liveBtn = `<button class="button primary" type="button" id="see-live">See it live below ↓</button>`;
-    const again = () => { form.reset(); resetDeadline(); point = null; chosenOrg = ''; customBox.hidden = true; vehicleBox.hidden = true; farFor = ''; $('#far-box').hidden = true; $('#match-panel').hidden = true; $('#geo-status').textContent = 'Optional. Without it we show your pickup as near the campus centre.'; form.hidden = false; $('#donation-success').hidden = true; if (account) loadAccount(); };
+    const again = () => { form.reset(); resetDeadline(); point = null; chosenOrg = ''; customBox.hidden = true; vehicleBox.hidden = true; farFor = ''; $('#far-box').hidden = true; customPoint = null; pmPickup.setLatLng([CAMPUS.lat, CAMPUS.lng]); drawMap(); $('#match-panel').hidden = true; $('#geo-status').textContent = 'Optional. Without it we show your pickup as near the campus centre.'; form.hidden = false; $('#donation-success').hidden = true; if (account) loadAccount(); };
     if (d.listing) {
       $('#donation-success').innerHTML = `<div class="success-mark">✓</div><h3>Posted. Everyone can see it now.</h3>
         <p>"${esc(d.listing.foodTitle)}" is live in <b>Available food nearby</b> for NGOs, volunteers and visitors, and it is in your dashboard.</p>${d.listing.targetOrgName ? `<p><b>${esc(d.listing.targetOrgName)}</b> has been notified${d.listing.transport ? '. ' + esc(transportText(d.listing.transport)) : ''}.</p>` : ''}
         <div class="success-actions">${liveBtn}<a class="button ghost" href="/app/#/mylistings">Open my dashboard</a><button class="button ghost" type="button" id="donate-again">Share more food</button></div>`;
       form.hidden = true; $('#donation-success').hidden = false;
+      deliveryNote(d.listing.delivery, `/track.html?id=${encodeURIComponent(d.listing.id)}`);
       $('#donate-again').addEventListener('click', again);
       $('#see-live').addEventListener('click', () => seeItLive(d.listing.foodTitle));
       refreshAll();
@@ -330,6 +393,7 @@
         <label class="link-box">Your private tracking link<input readonly value="${esc(link)}" id="track-link" /></label>
         <div class="success-actions">${liveBtn}<button class="button primary" type="button" id="copy-link">Copy tracking link</button><a class="button ghost" href="#my-donations">Track my donation</a><button class="button ghost" type="button" id="donate-again">Share more food</button></div>`;
       form.hidden = true; $('#donation-success').hidden = false;
+      deliveryNote(d.delivery, `/track.html?id=${encodeURIComponent(d.id)}&token=${encodeURIComponent(d.token)}`);
       $('#copy-link').addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(link); e.target.textContent = 'Copied'; } catch (err) { $('#track-link').select(); } });
       $('#donate-again').addEventListener('click', again);
       $('#see-live').addEventListener('click', () => seeItLive(body.foodTitle));
@@ -338,6 +402,12 @@
   }) ;
 
   /* ── donor tracker ── */
+  function deliveryNote(dl, href) {
+    if (!dl) return;
+    const box = document.createElement('div'); box.className = 'dl-note';
+    box.innerHTML = `<p>${dl.distanceKm != null ? `Measured distance: <b>${esc(dl.distanceKm)} km</b>. ` : ''}Follow the delivery on a live map, like a food-order app.</p><a class="button primary" href="${href}">🚚 Track delivery on the map</a>`;
+    const a = $('#donation-success'); a.insertBefore(box, a.querySelector('.success-actions'));
+  }
   async function renderTracker() {
     const list = saved();
     const section = $('#my-donations');
@@ -354,7 +424,7 @@
       const note = d.status === 'posted' ? '<p class="soft">Waiting for a nearby NGO or volunteer to claim it. You will see their details here.</p>' : d.status === 'expired' ? '<p class="soft">The pickup deadline passed before anyone collected this food.</p>' : d.status === 'collected' ? '<p class="soft">Collected and counted in our impact. Thank you for sharing!</p>' : '';
       return `<article class="tracker-card"><div class="tc-top"><h3>${esc(d.foodTitle)}</h3><span class="status s-${esc(d.status)}">${esc(d.status)}</span></div>
         <p class="soft">${esc(d.quantityMeals)} meals • ${esc(d.address)} • pickup by ${esc(when(d.useBefore))}</p>${d.targetOrgName ? `<p class="soft">Directed to <b>${esc(d.targetOrgName)}</b>${d.targetOrgCustom ? ' (notified by our team)' : '. Reserved for them for the first 30 minutes'}.</p>` : ''}${d.transport ? `<p class="soft">🚚 ${esc(transportText(d.transport))}${d.transport.driverPhone ? ' • driver ' + esc(d.transport.driverPhone) : ''}</p>` : ''}
-        <ol class="timeline"><li class="done">Posted</li>${step(2, 'Claimed')}${step(3, 'Collected')}</ol>${who}${pin}${note}
+        ${d.delivery ? `<p class="soft">📍 ${d.delivery.distanceKm != null ? esc(d.delivery.distanceKm) + ' km · ' : ''}${esc(String(d.delivery.status).replace('_', ' '))}</p><a class="button primary trk" href="/track.html?id=${encodeURIComponent(s.id)}&token=${encodeURIComponent(s.token)}">🚚 Track on the map</a>` : ''}<ol class="timeline"><li class="done">Posted</li>${step(2, 'Claimed')}${step(3, 'Collected')}</ol>${who}${pin}${note}
         <div class="tc-actions">${d.status === 'posted' ? `<button class="mini-btn danger" data-withdraw="${esc(s.id)}">Withdraw this listing</button>` : ''}${d.status !== 'posted' && d.status !== 'claimed' ? `<button class="mini-btn" data-forget="${esc(s.id)}">Remove from list</button>` : ''}</div></article>`;
     }));
     $('#my-donations-list').innerHTML = cards.join('');
