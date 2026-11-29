@@ -175,7 +175,7 @@
   /* map: drop the pickup pin, see the ashram and the distance */
   const TILE = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}';
   const pm = L.map('pick-map', { scrollWheelZoom: false }).setView([CAMPUS.lat, CAMPUS.lng], 12);
-  L.tileLayer(TILE, { maxZoom: 19, attribution: 'Tiles &copy; Esri' }).addTo(pm);
+  L.tileLayer(TILE, { maxZoom: 18, maxNativeZoom: 16, attribution: 'Tiles &copy; Esri' }).addTo(pm);
   const pin = (e) => L.divIcon({ html: `<div class="pm-pin">${e}</div>`, className: '', iconSize: [38, 38], iconAnchor: [19, 19] });
   const pmPickup = L.marker([CAMPUS.lat, CAMPUS.lng], { icon: pin('🍲'), draggable: true }).addTo(pm);
   let pmTarget = null, pmLine = null;
@@ -194,7 +194,7 @@
     if (m && m.p) {
       pmTarget = L.marker([m.p.lat, m.p.lng], { icon: pin('🏠') }).addTo(pm).bindTooltip(m.name);
       pmLine = L.polyline([[a.lat, a.lng], [m.p.lat, m.p.lng]], { color: '#287b50', weight: 4, dashArray: '6 8' }).addTo(pm);
-      pm.fitBounds(L.latLngBounds([[a.lat, a.lng], [m.p.lat, m.p.lng]]).pad(0.3));
+      pm.fitBounds(L.latLngBounds([[a.lat, a.lng], [m.p.lat, m.p.lng]]).pad(0.3), { maxZoom: 16 });
     }
   }
   function updateFar() {

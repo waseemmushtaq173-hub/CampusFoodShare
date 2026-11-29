@@ -23,7 +23,7 @@
 
   /* map */
   const pmap = L.map('p-pick-map', { scrollWheelZoom: false }).setView([CAMPUS.lat, CAMPUS.lng], 12);
-  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, attribution: 'Tiles &copy; Esri' }).addTo(pmap);
+  L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 18, maxNativeZoom: 16, attribution: 'Tiles &copy; Esri' }).addTo(pmap);
   const pin = (e) => L.divIcon({ html: `<div class="pm-pin">${e}</div>`, className: '', iconSize: [38, 38], iconAnchor: [19, 19] });
   const mPick = L.marker([CAMPUS.lat, CAMPUS.lng], { icon: pin('🍲'), draggable: true }).addTo(pmap);
   let mTarget = null, mLine = null;
@@ -58,7 +58,7 @@
     if (m.p) {
       mTarget = L.marker([m.p.lat, m.p.lng], { icon: pin('🏠') }).addTo(pmap).bindTooltip(m.name);
       mLine = L.polyline([[a.lat, a.lng], [m.p.lat, m.p.lng]], { color: '#287b50', weight: 4, dashArray: '6 8' }).addTo(pmap);
-      pmap.fitBounds(L.latLngBounds([[a.lat, a.lng], [m.p.lat, m.p.lng]]).pad(0.3));
+      pmap.fitBounds(L.latLngBounds([[a.lat, a.lng], [m.p.lat, m.p.lng]]).pad(0.3), { maxZoom: 16 });
     }
     const v = suggest(kg()), far = m.d > FAR_KM, mins = Math.round(((m.d * 1.3) / VEH[v].kmh) * 60) + 10;
     box.hidden = false; box.classList.toggle('near', !far);

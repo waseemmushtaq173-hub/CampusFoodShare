@@ -753,7 +753,7 @@ const toggleTheme = () => applyTheme(THEMES[(THEMES.indexOf(document.documentEle
 /* ── Map: keyless Esri tiles first, OSM mirrors as automatic fallback ── */
 const TILE_PROVIDERS = [
   // Esri World Street Map: no API key and no Referer requirement
-  () => ({ url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', opts: { maxZoom: 19, maxNativeZoom: 19, attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors' } }),
+  () => ({ url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', opts: { maxZoom: 18, maxNativeZoom: 16, attribution: 'Tiles &copy; Esri, HERE, Garmin, OpenStreetMap contributors' } }),
   () => ({ url: 'https://{s}.tile.openstreetmap.fr/hot/{z}/{x}/{y}.png', opts: { subdomains: 'abc', maxZoom: 19, attribution: '&copy; OpenStreetMap contributors, HOT' } }),
   () => ({ url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', opts: { maxZoom: 19, attribution: '&copy; OpenStreetMap contributors' } }),
 ];
