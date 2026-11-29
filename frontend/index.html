@@ -8,7 +8,9 @@
   <link rel="stylesheet" href="site.css" />
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="/theme.css" />
+  <link rel="stylesheet" href="/gui.css" />
   <script src="/config.js"></script>
+  <link rel="stylesheet" href="/premium.css" />
 </head>
 <body>
   <header class="topbar">
@@ -24,9 +26,9 @@
       <div class="hero-copy">
         <div class="eyebrow"><span class="live-dot"></span> FOOD RESCUE • COMMUNITY POWERED</div>
         <h1>Good food deserves<br /><span>another chance.</span></h1>
-        <p>Have extra food from your campus, hostel or event? Share it with nearby NGOs and volunteers who can get it to people in need. No account needed to donate.</p>
+        <p>🍲 Spare food? Share it in a minute. 🔓 No sign-up.</p>
         <div class="hero-actions"><a class="button primary" href="#donate">Donate surplus food <span>→</span></a><a class="text-link" href="#how-it-works">See how it works</a></div>
-        <div class="hero-note"><span>✓</span> Quick to post <span>✓</span> No sign-up <span>✓</span> Food rescued locally</div>
+        <div class="hero-note"><span>⚡</span> Quick <span>🔓</span> No sign-up <span>📍</span> Local</div>
         <p class="hero-need">Need food today? <a href="/app/#/need">Find free food near you →</a></p>
       </div>
       <div class="hero-art" aria-label="Illustration of a food donation box">
@@ -44,49 +46,50 @@
     </section>
 
     <section class="section get-started" id="get-started">
-      <div class="section-heading"><div><div class="eyebrow">NEW HERE? START HERE</div><h2>What would you like to do?</h2></div><p>Pick the option that fits you. Each one takes only a few minutes.</p></div>
+      <div class="section-heading"><div><div class="eyebrow">NEW HERE? START HERE</div><h2>What would you like to do?</h2></div><p>Pick one 👇</p></div>
       <div class="audience-grid">
         <article class="audience">
           <div class="step-icon peach">🍱</div><h3>I have food to donate</h3>
-          <ol><li>Fill in the short form below. <b>No account needed.</b></li><li>Your food appears instantly for nearby NGOs and volunteers.</li><li>Keep your tracking link. You will see who is coming and get a PIN to share at pickup.</li></ol>
+          <ul class="icon-steps"><li><i>📝</i>Fill the form</li><li><i>🔔</i>Nearby teams are alerted</li><li><i>🔑</i>Share the PIN at pickup</li></ul>
           <a class="button primary" href="#donate">Donate food <span>→</span></a>
         </article>
         <article class="audience">
           <div class="step-icon green">📍</div><h3>I need food</h3>
-          <ol><li>Open <b>Find food</b> to see free meals close to you, with walking directions.</li><li>Nothing nearby? Tap <b>Ask for food</b> and nearby teams are alerted.</li><li>Or call a helpline listed below, any time.</li></ol>
+          <ul class="icon-steps"><li><i>🗺️</i>See free food near you</li><li><i>🆘</i>Tap “Ask for food”</li><li><i>☎️</i>Or call a helpline</li></ul>
           <a class="button primary" href="/app/#/need">Find food near me <span>→</span></a>
         </article>
         <article class="audience">
           <div class="step-icon blue">🤝</div><h3>I am an NGO or volunteer</h3>
-          <ol><li>Create a free account as an NGO or volunteer.</li><li>Claim food on the live map and go to the pickup point.</li><li>Enter the donor's PIN to confirm, then rate the food.</li></ol>
+          <ul class="icon-steps"><li><i>✍️</i>Create a free account</li><li><i>📍</i>Claim food on the map</li><li><i>✅</i>Confirm with the PIN</li></ul>
           <a class="button primary" href="/app/?join=ngo">Join as a partner <span>→</span></a>
         </article>
       </div>
     </section>
 
     <section class="section how-section" id="how-it-works">
-      <div class="section-heading"><div><div class="eyebrow">SIMPLE FOR EVERYONE</div><h2>How CampusFoodShare works</h2></div><p>New here? You can share food in just a few steps.</p></div>
+      <div class="section-heading"><div><div class="eyebrow">SIMPLE FOR EVERYONE</div><h2>How CampusFoodShare works</h2></div><p>3 easy steps</p></div>
       <div class="steps">
-        <article class="step"><div class="step-icon peach">🍱</div><span class="step-number">01</span><h3>Post your food</h3><p>Tell us what food is available, how much you have and when it should be collected.</p></article>
-        <article class="step"><div class="step-icon green">📍</div><span class="step-number">02</span><h3>A nearby team claims it</h3><p>The most urgent, closest food is shown first. An NGO or volunteer claims it and a 4-digit PIN is generated.</p></article>
-        <article class="step"><div class="step-icon blue">🤝</div><span class="step-number">03</span><h3>Connect &amp; hand over</h3><p>Share the PIN with the volunteer at pickup. Food is marked collected and counted in our impact.</p></article>
+        <article class="step"><div class="step-icon peach">🍱</div><span class="step-number">01</span><h3>Post your food</h3><p>📝 What · ⚖️ How much · ⏰ When</p></article>
+        <article class="step"><div class="step-icon green">📍</div><span class="step-number">02</span><h3>A nearby team claims it</h3><p>📍 The nearest team claims it · 🔑 You get a PIN</p></article>
+        <article class="step"><div class="step-icon blue">🤝</div><span class="step-number">03</span><h3>Connect &amp; hand over</h3><p>🔑 Show the PIN · ✅ Done and counted</p></article>
       </div>
     </section>
 
     <section class="section donate-section" id="donate">
-      <div class="donate-intro"><div class="eyebrow">START YOUR FIRST DONATION</div><h2>Share food with<br /><span>someone who needs it.</span></h2><p>Fill in a few details. Your food listing goes live straight away so a local team can claim it. You do not need an account.</p><div class="match-tip"><strong>Not sure where to donate?</strong><p>Enter how much food you have (for example <b>50 kg</b>) and the type. We suggest nearby ashrams and NGOs that need it, can take that amount and are open.</p></div>
-        <div class="safety-note"><span>ⓘ</span><div><strong>Food safety reminder</strong><p>Only share fresh, safely stored food in clean containers. Add a realistic pickup deadline and mention allergens or special handling.</p></div></div>
+      <div class="donate-intro"><div class="eyebrow">START YOUR FIRST DONATION</div><h2>Share food with<br /><span>someone who needs it.</span></h2><ul class="icon-steps light"><li><i>👆</i>A few quick taps</li><li><i>🔔</i>Teams nearby are alerted</li><li><i>🚚</i>Track it on a live map</li><li><i>🥗</i>Only fresh, covered food</li></ul>
       </div>
       <div class="donate-side">
         <form id="donation-form" class="donation-form" novalidate>
-          <div class="form-title"><div><h3>Food donation details</h3><p>Fields marked * are required.</p></div><span class="form-badge">FREE TO SHARE</span></div>
+          <div class="form-title"><div><h3>🍱 Share your food</h3><p>* needed</p></div><span class="form-badge">FREE TO SHARE</span></div>
           <div id="acct-bar" class="acct-bar" hidden></div>
           <div class="form-grid">
-            <label>Food name *<input name="foodTitle" required maxlength="140" placeholder="e.g. Vegetable rice" /></label>
-            <label>Type of food *<select name="foodType" required><option value="">Choose type</option><option value="Veg">Vegetarian</option><option value="Non-Veg">Non-vegetarian</option><option value="Vegan">Vegan</option><option value="Bakery">Bakery / packaged</option></select></label>
-            <label>How much food? *<span class="qty"><input name="quantity" required type="number" min="0.5" max="2000" step="any" inputmode="decimal" placeholder="e.g. 50" /><select name="unit" aria-label="Unit"><option value="kg">kg</option><option value="meals">meals</option></select></span></label>
-            <label>Pickup deadline *<input name="useBefore" required type="datetime-local" /></label>
-            <label class="full">Pickup location *<input name="address" required maxlength="140" placeholder="Building, campus or street" /></label>
+            <label>🍲 Food name *<input name="foodTitle" required maxlength="140" placeholder="e.g. Vegetable rice" /></label>
+            <div class="full pick-group"><span class="pg-label">🍽️ What food is it? *</span><select name="foodType" aria-label="Type of food"><option value="">Choose type</option><option value="Veg">Vegetarian</option><option value="Non-Veg">Non-vegetarian</option><option value="Vegan">Vegan</option><option value="Bakery">Bakery / packaged</option></select></div>
+            <label>⚖️ How much? *<span class="qty"><input name="quantity" required type="number" min="0.5" max="2000" step="any" inputmode="decimal" placeholder="e.g. 50" /><select name="unit" aria-label="Unit"><option value="kg">kg</option><option value="meals">meals</option></select></span></label>
+            <label>⏰ Pickup deadline *<input name="useBefore" required type="datetime-local" /></label>
+            <div class="full"><span class="pg-label">Quick amount</span><div id="qty-chips"></div></div>
+            <div class="full"><span class="pg-label">Food stays safe for</span><div id="dl-chips"></div></div>
+            <label class="full">📍 Pickup location *<input name="address" required maxlength="140" placeholder="Building, campus or street" /></label>
             <div class="full geo-row"><button type="button" class="button ghost" id="geo-btn">Use my current location</button><span id="geo-status" class="geo-status">Optional. Without it we show your pickup as near the campus centre.</span></div>
             <div class="full"><div id="pick-map" class="pick-map" aria-label="Map to place the pickup pin"></div><p class="soft" style="margin:6px 0 0">Tap the map, or drag the 🍲 pin, to mark exactly where the food is.</p></div>
             <div class="full match-panel" id="match-panel" hidden>
@@ -95,9 +98,9 @@
               <p id="mp-note" class="mp-note"></p>
             </div>
             <fieldset class="full send-box">
-              <legend>Send it to a specific ashram (optional)</legend>
-              <p class="soft">Pick one above, or enter an ashram or NGO that is not listed. They are notified automatically as soon as you post.</p>
-              <label class="check"><input type="checkbox" id="custom-toggle" /> <span>My ashram is not listed. I will enter its details.</span></label>
+              <legend>🏠 Send to a specific ashram</legend>
+              <p class="soft">🔔 They are alerted automatically.</p>
+              <label class="check"><input type="checkbox" id="custom-toggle" /> <span>➕ My ashram is not listed</span></label>
               <div id="custom-org" class="send-grid" hidden>
                 <label>Ashram or NGO name *<input id="cf-name" maxlength="80" placeholder="e.g. Sri Sai Seva Ashram" /></label>
                 <label>Their phone number *<input id="cf-phone" type="tel" maxlength="20" placeholder="Number we can call" /></label>
@@ -107,11 +110,13 @@
               </div>
             </fieldset>
             <fieldset class="full send-box">
-              <legend>How will the food reach them?</legend>
+              <legend>🚚 How will it reach them?</legend>
               <div id="far-box" class="far-box" hidden></div>
-              <label class="check"><input type="radio" name="tmode" value="volunteer" checked /> <span>Ask a volunteer to collect it</span></label>
-              <label class="check"><input type="radio" name="tmode" value="self" /> <span>I will bring it myself</span></label>
-              <label class="check"><input type="radio" name="tmode" value="vehicle" /> <span>I have arranged a vehicle</span></label>
+              <div class="mode-cards">
+                <label class="mode-card"><input type="radio" name="tmode" value="volunteer" checked /><span class="mc-ic">🙋</span><b>Ask a volunteer</b><small>Free pickup from you</small></label>
+                <label class="mode-card"><input type="radio" name="tmode" value="self" /><span class="mc-ic">🚶</span><b>I will bring it</b><small>You deliver it yourself</small></label>
+                <label class="mode-card"><input type="radio" name="tmode" value="vehicle" /><span class="mc-ic">🚚</span><b>I have a vehicle</b><small>Van, car, auto or bike</small></label>
+              </div>
               <div id="vehicle-box" class="send-grid" hidden>
                 <div class="full v-chips" id="v-chips">
                   <button type="button" data-v="Bike"><span>🏍️</span>Bike<small>up to 15 kg</small></button>
@@ -128,15 +133,15 @@
                 <label class="full">Expected arrival<input id="tv-eta" type="datetime-local" /></label>
               </div>
             </fieldset>
-            <label>Donor name *<input name="donorName" required maxlength="80" placeholder="Your name / canteen name" /></label>
-            <label>Phone number *<input name="phone" required type="tel" pattern="[0-9+() -]{7,20}" placeholder="Your contact number" /></label>
-            <label class="full">Additional information<textarea name="notes" rows="3" maxlength="300" placeholder="Preparation time, allergens, packaging, instructions..."></textarea></label>
-            <label class="full check"><input type="checkbox" name="safetyConfirmed" /> <span>I confirm this food was cooked or packed today, is stored safely and is in clean, covered containers. *</span></label>
+            <label>👤 Your name *<input name="donorName" required maxlength="80" placeholder="Your name / canteen name" /></label>
+            <label>📞 Phone *<input name="phone" required type="tel" pattern="[0-9+() -]{7,20}" placeholder="Your contact number" /></label>
+            <label class="full">📝 Notes (optional)<textarea name="notes" rows="3" maxlength="300" placeholder="Allergens, packing…"></textarea></label>
+            <label class="full check"><input type="checkbox" name="safetyConfirmed" /> <span>✅ The food is fresh, covered and safe *</span></label>
             <div class="hp" aria-hidden="true"><label>Website<input name="website" tabindex="-1" autocomplete="off" /></label></div>
           </div>
           <div id="form-error" class="form-error" role="alert" hidden></div>
           <button class="button primary submit-button" type="submit">Post food donation <span>→</span></button>
-          <p class="form-footnote">No account needed. Your phone number is shared only with teams that claim your food.</p>
+          <p class="form-footnote">🔒 No sign-up. Your phone is shared only with the team that claims it.</p>
         </form>
         <div id="donation-success" class="donation-success" hidden></div>
       </div>
@@ -202,6 +207,7 @@
   </main>
   <footer><a class="brand" href="#home"><span class="brand-mark">🍃</span><span>Campus<span class="brand-green">FoodShare</span></span></a><p>Sharing surplus. Supporting communities. Reducing waste.</p><small>Student project • Waseem Mushtaq Mir &amp; Harsha S • Guide: AT Sangeeta • <a href="/app/">Platform</a> • <a href="/system.html">Backend console</a></small></footer>
   <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/gui.js"></script>
   <script src="site.js"></script>
 </body>
 </html>

@@ -135,7 +135,9 @@
   const form = $('#donation-form');
   const pad = (n) => String(n).padStart(2, '0');
   const local = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  let dlPick = 3;
   function resetDeadline() {
+    dlPick = 3; if (window.dlChips) window.dlChips.refresh();
     const now = new Date();
     form.elements.useBefore.min = local(now);
     form.elements.useBefore.max = local(new Date(now.getTime() + 24 * 3600000));
@@ -143,6 +145,11 @@
   }
   resetDeadline();
 
+  /* picture-first controls */
+  CFGUI.cardify(form.elements.foodType, { Veg: '🍛', 'Non-Veg': '🍗', Vegan: '🥗', Bakery: '🥖' });
+  CFGUI.chips($('#qty-chips'), [10, 25, 50, 100, 200].map((n) => ({ label: `${n} kg`, active: () => form.elements.unit.value === 'kg' && Number(form.elements.quantity.value) === n, run: () => { form.elements.unit.value = 'kg'; form.elements.quantity.value = n; CFGUI.fire(form.elements.quantity); } })), [form.elements.quantity, form.elements.unit]);
+  window.dlChips = CFGUI.chips($('#dl-chips'), [[1, '1 hour'], [2, '2 hours'], [3, '3 hours'], [6, '6 hours'], [12, '12 hours']].map(([hr, label]) => ({ label: `⏱️ ${label}`, active: () => dlPick === hr, run: () => { form.elements.useBefore.value = local(new Date(Date.now() + hr * 3600000)); CFGUI.fire(form.elements.useBefore); dlPick = hr; } })));
+  form.elements.useBefore.addEventListener('input', () => { dlPick = 0; window.dlChips.refresh(); });
   let point = null;
   let chosenOrg = '';
   let matchInfo = {}, farFor = '', customPoint = null;
@@ -361,6 +368,7 @@
   form.addEventListener('input', () => showError(''));
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
+    if (!form.elements.foodType.value) return showError('Please tap what kind of food it is: Veg, Non-veg, Vegan or Bakery.');
     if (!form.reportValidity()) return;
     if (!form.elements.safetyConfirmed.checked) return showError('Please confirm the food safety statement before posting.');
     if (customToggle.checked && form.querySelector('input[name="tmode"]:checked').value === 'volunteer') return showError('For an ashram that is not on the platform, please arrange a vehicle or choose "I will bring it myself".');

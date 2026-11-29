@@ -1,0 +1,17 @@
+/* Picture-first controls shared by the website and the platform: big cards and quick-tap buttons instead of dropdowns and typing */
+.gui-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:10px;margin:6px 0}
+.gui-cards button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:14px 8px;min-height:96px;border:2px solid var(--border,var(--cf-line));border-radius:18px;background:var(--surface,#fff);cursor:pointer;font:700 14px var(--cf-font);color:var(--text,var(--cf-ink));transition:.15s}
+.gui-cards button span{font-size:36px;line-height:1}
+.gui-cards button:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(24,53,42,.1)}
+.gui-cards button.on{border-color:var(--primary,var(--cf-green));background:var(--primary-tint,var(--cf-mint));box-shadow:0 0 0 4px rgba(40,123,80,.15)}
+.gui-hidden{position:absolute!important;opacity:0;width:1px;height:1px;overflow:hidden;pointer-events:none}
+.gui-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
+.gui-chips button{border:2px solid var(--border,var(--cf-line));background:var(--surface,#fff);border-radius:999px;padding:10px 16px;min-height:44px;font:700 14px var(--cf-font);cursor:pointer;color:var(--text,var(--cf-ink));transition:.15s}
+.gui-chips button.on{border-color:var(--primary,var(--cf-green));background:var(--primary-tint,var(--cf-mint));color:var(--primary,var(--cf-green-dark))}
+.pg-label{display:block;font-size:12px;font-weight:700;color:var(--muted,#43584a);margin-bottom:2px}
+.mode-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:6px 0}
+.mode-card{position:relative;display:flex;flex-direction:column;align-items:center;gap:4px;text-align:center;padding:16px 8px;border:2px solid var(--border,var(--cf-line));border-radius:18px;background:var(--surface,#fff);cursor:pointer;min-height:118px;transition:.15s}
+.mode-card input{position:absolute;opacity:0;pointer-events:none}
+.mode-card .mc-ic{font-size:34px;line-height:1}.mode-card b{font-size:14px;color:var(--text,var(--cf-ink))}.mode-card small{font-size:11.5px;color:var(--muted,var(--cf-muted))}
+.mode-card.on,.mode-card:has(input:checked){border-color:var(--primary,var(--cf-green));background:var(--primary-tint,var(--cf-mint));box-shadow:0 0 0 4px rgba(40,123,80,.15)}
+@media(max-width:520px){.mode-cards{grid-template-columns:1fr}.mode-card{min-height:0;padding:14px 12px}}

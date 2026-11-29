@@ -11,7 +11,9 @@
   <link rel="stylesheet" href="/vendor/leaflet/leaflet.css" />
   <link rel="stylesheet" href="styles.css" />
   <link rel="stylesheet" href="/theme.css" />
+  <link rel="stylesheet" href="/gui.css" />
   <script src="/config.js"></script>
+  <link rel="stylesheet" href="/premium.css" />
 </head>
 <body>
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
@@ -174,22 +176,26 @@
                 <div class="form-group"><label for="donorName">Donor / mess / canteen</label><input type="text" id="donorName" class="input" required value="Block-A Boys Hostel Mess" /></div>
                 <div class="form-row">
                   <div class="form-group"><label for="donorPhone">Contact phone</label><input type="text" id="donorPhone" class="input" required value="+91 98450 11223" /></div>
-                  <div class="form-group"><label for="foodType">Dietary category</label>
+                  <div class="form-group"><label for="foodType">🍽️ Food type</label>
                     <select id="foodType" class="input" required><option value="Veg">Vegetarian</option><option value="Non-Veg">Non-vegetarian</option><option value="Vegan">Vegan</option><option value="Bakery">Bakery / packaged</option></select></div>
                 </div>
-                <div class="form-group"><label for="foodTitle">Food description</label><input type="text" id="foodTitle" class="input" required maxlength="140" placeholder="Pick a preset or type the dish name" /></div>
+                <div class="form-group"><label for="foodTitle">🍲 Dish name</label><input type="text" id="foodTitle" class="input" required maxlength="140" placeholder="Dish name" /></div>
                 <div class="form-row">
-                  <div class="form-group"><label for="quantityMeals">Quantity (meals)</label><input type="number" id="quantityMeals" class="input" min="1" max="5000" value="50" required /></div>
-                  <div class="form-group"><label for="hoursValid">Safe to eat for</label>
+                  <div class="form-group"><label for="quantityMeals">⚖️ How many meals?</label><input type="number" id="quantityMeals" class="input" min="1" max="5000" value="50" required /></div>
+                  <div class="form-group"><label for="hoursValid">⏳ Safe for</label>
                     <select id="hoursValid" class="input" required><option value="1.5">1.5 hours</option><option value="2.5" selected>2.5 hours</option><option value="4">4 hours</option></select></div>
                 </div>
-                <div class="form-group" id="postMatchBox" hidden><label for="targetOrg">Send it to a specific ashram or NGO (optional)</label><select id="targetOrg" class="input"></select><p class="muted" id="postMatchNote" style="margin-top:6px"></p></div>
-                <div class="form-group send-box-p"><label><input type="checkbox" id="p-custom-toggle" /> My ashram or NGO is not listed. I will enter its details.</label>
-                  <div id="p-custom-org" hidden><div class="form-row"><div class="form-group"><label for="p-cf-name">Ashram or NGO name</label><input id="p-cf-name" class="input" maxlength="80" /></div><div class="form-group"><label for="p-cf-phone">Their phone</label><input id="p-cf-phone" class="input" type="tel" maxlength="20" /></div></div><div class="form-group"><label for="p-cf-address">Their address</label><input id="p-cf-address" class="input" maxlength="140" /></div><div class="btn-row" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button type="button" class="btn btn-ghost btn-sm" id="p-cf-find">📍 Find it on the map</button><button type="button" class="btn btn-ghost btn-sm" id="p-cf-pick">🗺️ Place it on the map</button></div><p id="p-cf-geo" class="muted">We use the address to measure the distance.</p><p class="muted">They are notified automatically when you post.</p></div></div>
-                <div class="form-group send-box-p"><label>How will the food reach them?</label><div id="p-far" class="far-box" hidden></div>
-                  <div class="radio-line"><label><input type="radio" name="p-tmode" value="volunteer" checked /> Ask a volunteer</label><label><input type="radio" name="p-tmode" value="self" /> I will bring it</label><label><input type="radio" name="p-tmode" value="vehicle" /> I arranged a vehicle</label></div>
+                <div class="form-group" id="postMatchBox" hidden><label for="targetOrg">🏠 Send to an ashram (optional)</label><select id="targetOrg" class="input"></select><p class="muted" id="postMatchNote" style="margin-top:6px"></p></div>
+                <div class="form-group send-box-p"><label><input type="checkbox" id="p-custom-toggle" /> ➕ My ashram is not listed</label>
+                  <div id="p-custom-org" hidden><div class="form-row"><div class="form-group"><label for="p-cf-name">Ashram or NGO name</label><input id="p-cf-name" class="input" maxlength="80" /></div><div class="form-group"><label for="p-cf-phone">Their phone</label><input id="p-cf-phone" class="input" type="tel" maxlength="20" /></div></div><div class="form-group"><label for="p-cf-address">Their address</label><input id="p-cf-address" class="input" maxlength="140" /></div><div class="btn-row" style="display:flex;gap:8px;flex-wrap:wrap;margin:6px 0"><button type="button" class="btn btn-ghost btn-sm" id="p-cf-find">📍 Find it on the map</button><button type="button" class="btn btn-ghost btn-sm" id="p-cf-pick">🗺️ Place it on the map</button></div><p id="p-cf-geo" class="muted">We use the address to measure the distance.</p><p class="muted">🔔 Alerted automatically.</p></div></div>
+                <div class="form-group send-box-p"><label>🚚 How will it reach them?</label><div id="p-far" class="far-box" hidden></div>
+                  <div class="mode-cards">
+                <label class="mode-card"><input type="radio" name="p-tmode" value="volunteer" checked /><span class="mc-ic">🙋</span><b>Ask a volunteer</b><small>Free pickup from you</small></label>
+                <label class="mode-card"><input type="radio" name="p-tmode" value="self" /><span class="mc-ic">🚶</span><b>I will bring it</b><small>You deliver it yourself</small></label>
+                <label class="mode-card"><input type="radio" name="p-tmode" value="vehicle" /><span class="mc-ic">🚚</span><b>I have a vehicle</b><small>Van, car, auto or bike</small></label>
+              </div>
                   <div id="p-vehicle" hidden><div class="v-chips" id="p-v-chips"><button type="button" data-v="Bike"><span>🏍️</span>Bike<small>up to 15 kg</small></button><button type="button" data-v="Auto"><span>🛺</span>Auto<small>up to 40 kg</small></button><button type="button" data-v="Car"><span>🚗</span>Car<small>up to 60 kg</small></button><button type="button" data-v="Van"><span>🚐</span>Van<small>up to 150 kg</small></button><button type="button" data-v="Mini truck"><span>🚚</span>Mini truck<small>up to 500 kg</small></button></div><p id="p-v-warn" class="v-warn" hidden></p><select id="p-tv-type" hidden><option>Bike</option><option>Auto</option><option>Car</option><option>Van</option><option selected>Mini truck</option></select><div class="form-row"><div class="form-group"><label for="p-tv-number">Vehicle number</label><input id="p-tv-number" class="input" maxlength="20" /></div></div><div class="form-row"><div class="form-group"><label for="p-tv-driver">Driver name</label><input id="p-tv-driver" class="input" maxlength="60" /></div><div class="form-group"><label for="p-tv-phone">Driver phone</label><input id="p-tv-phone" class="input" type="tel" maxlength="20" /></div></div><div class="form-group"><label for="p-tv-eta">Expected arrival</label><input id="p-tv-eta" class="input" type="datetime-local" /></div></div></div>
-                <div class="form-group"><label for="pickupAddress">Pickup location</label><input type="text" id="pickupAddress" class="input" required value="North Campus Mess Loading Bay" /></div>
+                <div class="form-group"><label for="pickupAddress">📍 Pickup</label><input type="text" id="pickupAddress" class="input" required value="North Campus Mess Loading Bay" /></div>
                 <div class="pickup-pin"><p id="pickupHint" class="muted"></p><div class="btn-row"><button type="button" class="btn btn-ghost btn-sm" id="pickupUseMe">Use my current location</button><button type="button" class="btn btn-ghost btn-sm" id="pickupCampus">Campus centre</button></div><p class="muted">Or tap the map below, or drag the 🍲 pin, to mark where the food is.</p></div>
                 <div id="p-pick-map" class="pick-map" aria-label="Map to place the pickup pin"></div>
                 <details class="pickup-adv"><summary>Exact coordinates (advanced)</summary>
@@ -198,7 +204,7 @@
                     <div class="form-group"><label for="pickupLng">Longitude</label><input type="number" step="any" id="pickupLng" class="input" value="77.5955" required /></div>
                   </div>
                 </details>
-                <div class="checklist"><h4>Food-safety checklist (required)</h4><div id="safetyChecklistContainer"></div></div>
+                <div class="checklist"><h4>✅ Safety checks</h4><div id="safetyChecklistContainer"></div></div>
                 <button type="submit" class="btn btn-primary btn-block btn-lg">Post surplus</button>
                 <div id="formFeedback" class="form-feedback"></div>
               </form>
@@ -406,6 +412,7 @@
   </div>
 
   <script src="/vendor/leaflet/leaflet.js"></script>
+  <script src="/gui.js"></script>
   <script src="app.js"></script>
   <script src="easy.js"></script>
   <script src="ux.js"></script>

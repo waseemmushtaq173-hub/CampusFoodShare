@@ -1,6 +1,6 @@
 /* One palette for every screen: website, platform, backend console, demo page. */
 :root{
-  --cf-green:#287b50;--cf-green-dark:#185c3a;--cf-mint:#eaf5ed;--cf-ink:#18352a;--cf-muted:#6b7a71;--cf-line:#e4ebe5;
-  --cf-bg:#f6f8f5;--cf-cream:#f8faf6;--cf-blue:#2b62b8;--cf-amber:#b36a14;--cf-red:#b3261e;--cf-orange:#e9a45d;
+  --cf-green:#1b7a52;--cf-green-dark:#0f5a3c;--cf-mint:#dff0e4;--cf-ink:#10281f;--cf-muted:#5d6f66;--cf-line:#d7e3d9;
+  --cf-bg:#eef3ec;--cf-cream:#f7f2e4;--cf-blue:#2b62b8;--cf-amber:#b36a14;--cf-red:#b3261e;--cf-orange:#e9a45d;
   --cf-font:'DM Sans',system-ui,-apple-system,'Segoe UI',sans-serif;--cf-display:'Manrope','DM Sans',system-ui,sans-serif;
 }
