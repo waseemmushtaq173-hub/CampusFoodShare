@@ -166,7 +166,7 @@
     const st = $('#geo-status'); st.textContent = 'Pin placed. Volunteers will get directions to this spot.'; st.classList.add('ok');
     updateMatches(); updateFar();
   }
-  pm.on('click', (e) => setPoint(e.latlng.lat, e.latlng.lng));
+  pm.on('click', (e) => (pickingAshram ? setAshramPoint(e.latlng) : setPoint(e.latlng.lat, e.latlng.lng)));
   pmPickup.on('dragend', () => { const p = pmPickup.getLatLng(); setPoint(p.lat, p.lng); });
   function drawMap() {
     if (pmTarget) { pm.removeLayer(pmTarget); pmTarget = null; }
@@ -198,16 +198,20 @@
   }
 
   /* an ashram typed in by hand: find it on the map so the distance can be measured */
+  let pickingAshram = false;
+  function setAshramPoint(ll) {
+    customPoint = { lat: Number(ll.lat.toFixed(5)), lng: Number(ll.lng.toFixed(5)) }; pickingAshram = false;
+    const st = $('#cf-geo'); st.textContent = 'Ashram location set from the map.'; st.classList.add('ok');
+    updateFar();
+  }
   async function findAshram() {
     const addr = $('#cf-address').value.trim(), st = $('#cf-geo');
     if (addr.length < 4) { st.textContent = 'Type the ashram address first.'; return; }
     st.textContent = 'Finding it on the map…'; st.classList.remove('ok'); customPoint = null;
-    try {
-      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=' + encodeURIComponent(addr), { headers: { Accept: 'application/json' } });
-      const g = await r.json();
-      if (g[0]) { customPoint = { lat: Number(Number(g[0].lat).toFixed(5)), lng: Number(Number(g[0].lon).toFixed(5)) }; st.textContent = 'Found: ' + String(g[0].display_name).split(',').slice(0, 3).join(',') + '.'; st.classList.add('ok'); }
-      else st.textContent = 'We could not find that address. Add the area and city, for example "Hosur Road, Bengaluru".';
-    } catch (e) { st.textContent = 'Map search is not reachable right now. You can still post with a vehicle.'; }
+    const r = await api('/api/geo/search?q=' + encodeURIComponent(addr));
+    if (r.ok && r.data.found) { customPoint = { lat: r.data.lat, lng: r.data.lng }; st.textContent = `Found: ${r.data.label}.`; st.classList.add('ok'); }
+    else if (r.ok) st.textContent = 'We could not find that address. Add the area and city, or tap "Place it on the map".';
+    else st.textContent = `${(r.data && r.data.error) || 'Map search is not reachable right now'}. Tap "Place it on the map" instead.`;
     updateFar();
   }
   const customToggle = $('#custom-toggle'), customBox = $('#custom-org'), vehicleBox = $('#vehicle-box');
@@ -220,6 +224,7 @@
     updateFar();
   });
   $('#cf-find').addEventListener('click', findAshram);
+  $('#cf-pick').addEventListener('click', () => { pickingAshram = true; $('#cf-geo').textContent = 'Now tap the map where the ashram is.'; $('#pick-map').scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   $('#cf-address').addEventListener('change', findAshram);
   $('#cf-address').addEventListener('input', () => { customPoint = null; $('#cf-geo').textContent = 'We use the address to measure the distance.'; });
   $('#v-chips').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b) setVehicle(b.dataset.v); });

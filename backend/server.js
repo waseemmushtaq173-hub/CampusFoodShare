@@ -876,6 +876,50 @@ app.get('/api/public/donations/:id', (req, res) => {
   res.json({ donation: publicDonation(l, true) });
 });
 
+// ---------- map helpers: address search and road routes, proxied so answers are cached and the free services get a proper User-Agent ----------
+const geoCache = new Map(), geoRate = new Map();
+const geoLimited = (ip) => { const now = Date.now(); const a = (geoRate.get(ip) || []).filter((t) => now - t < 60000); a.push(now); geoRate.set(ip, a); return a.length > 40; };
+async function geoFetch(url, ms = 6000) {
+  const hit = geoCache.get(url);
+  if (hit && hit.exp > Date.now()) return hit.data;
+  const ac = new AbortController(); const to = setTimeout(() => ac.abort(), ms);
+  try {
+    const r = await fetch(url, { signal: ac.signal, headers: { 'User-Agent': 'CampusFoodShare/2.0 (student food-rescue project)', Accept: 'application/json' } });
+    if (!r.ok) throw new Error('bad status');
+    const data = await r.json();
+    geoCache.set(url, { data, exp: Date.now() + 3600000 });
+    if (geoCache.size > 500) geoCache.delete(geoCache.keys().next().value);
+    return data;
+  } finally { clearTimeout(to); }
+}
+app.get('/api/geo/search', async (req, res) => {
+  if (geoLimited(req.ip || 'unknown')) return res.status(429).json({ error: 'Too many searches. Please wait a minute' });
+  const q = String(req.query.q || '').trim().slice(0, 160);
+  if (q.length < 3) return res.status(400).json({ error: 'Type at least 3 characters' });
+  try {
+    const g = await geoFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`);
+    if (!g[0]) return res.json({ found: false });
+    res.json({ found: true, lat: Number(Number(g[0].lat).toFixed(5)), lng: Number(Number(g[0].lon).toFixed(5)), label: String(g[0].display_name).split(',').slice(0, 3).join(',') });
+  } catch (e) { res.status(502).json({ error: 'Map search is not reachable right now' }); }
+});
+app.get('/api/geo/route', async (req, res) => {
+  if (geoLimited(req.ip || 'unknown')) return res.status(429).json({ error: 'Too many requests. Please wait a minute' });
+  const f = String(req.query.from || '').split(',').map(Number), t = String(req.query.to || '').split(',').map(Number);
+  const ok = (p) => p.length === 2 && p.every(Number.isFinite) && Math.abs(p[0]) <= 90 && Math.abs(p[1]) <= 180;
+  if (!ok(f) || !ok(t)) return res.status(400).json({ error: 'from and to must be "lat,lng"' });
+  const straight = calculateHaversineDistance(f[0], f[1], t[0], t[1]) * 1.3;
+  const fallback = { real: false, km: Number(straight.toFixed(1)), min: Math.round((straight / 25) * 60), coords: [[f[0], f[1]], [t[0], t[1]]] };
+  try {
+    const j = await geoFetch(`https://router.project-osrm.org/route/v1/driving/${f[1]},${f[0]};${t[1]},${t[0]}?overview=full&geometries=geojson`);
+    const rt = j.routes && j.routes[0];
+    if (!rt) return res.json(fallback);
+    let pts = rt.geometry.coordinates.map(([lng, lat]) => [lat, lng]);
+    const k = Math.ceil(pts.length / 400);
+    if (k > 1) pts = pts.filter((_, i) => i % k === 0 || i === pts.length - 1);
+    res.json({ real: true, km: Number((rt.distance / 1000).toFixed(1)), min: Math.round(rt.duration / 60), coords: pts });
+  } catch (e) { res.json(fallback); }
+});
+
 // ---------- delivery tracking: the donor, the receiving ashram and admins follow one delivery ----------
 function deliveryAccess(db, req, id, token) {
   const l = (db.listings || []).find((x) => x.id === id);

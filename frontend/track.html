@@ -96,14 +96,8 @@
     if (key === routeKey) return;
     routeKey = key;
     const straight = () => ({ coords: [[p.lat, p.lng], [t.lat, t.lng]], km: hav(p, t) * 1.3, min: (hav(p, t) * 1.3 / 25) * 60, real: false });
-    try {
-      const ac = new AbortController(); const to = setTimeout(() => ac.abort(), 6000);
-      const r = await fetch(`https://router.project-osrm.org/route/v1/driving/${p.lng},${p.lat};${t.lng},${t.lat}?overview=full&geometries=geojson`, { signal: ac.signal });
-      clearTimeout(to);
-      const j = await r.json();
-      const rt = j.routes && j.routes[0];
-      route = rt ? { coords: rt.geometry.coordinates.map(([lng, lat]) => [lat, lng]), km: rt.distance / 1000, min: rt.duration / 60, real: true } : straight();
-    } catch (e) { route = straight(); }
+    const rr = await api(`/api/geo/route?from=${p.lat},${p.lng}&to=${t.lat},${t.lng}`);
+    route = rr.ok && rr.data.coords && rr.data.coords.length > 1 ? { coords: rr.data.coords, km: rr.data.km, min: rr.data.min, real: rr.data.real } : straight();
     if (line) map.removeLayer(line);
     line = L.polyline(route.coords, { color: '#287b50', weight: 6, opacity: .85, dashArray: route.real ? null : '8 10' }).addTo(map);
   }

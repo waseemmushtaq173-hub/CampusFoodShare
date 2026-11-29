@@ -645,3 +645,11 @@ test('a delivery is measured, tracked on the map data, and confirmed by the dono
   assert.equal((await call('POST', `/api/delivery/${near.data.listing.id}/stage`, { stage: 'on_the_way' }, tok.ngo)).status, 403, 'only the donor starts the delivery');
   assert.equal((await call('POST', `/api/delivery/${near.data.listing.id}/stage`, { stage: 'delivered' }, tok.ngo)).data.delivery.status, 'collected');
 });
+
+test('map helpers validate input and always answer with a usable route', async () => {
+  assert.equal((await call('GET', '/api/geo/search?q=ab')).status, 400);
+  assert.equal((await call('GET', '/api/geo/route?from=abc&to=1,2')).status, 400);
+  const r = await call('GET', '/api/geo/route?from=12.97,77.59&to=12.90,77.60');
+  assert.equal(r.status, 200);
+  assert.ok(r.data.km > 5 && r.data.min > 0 && r.data.coords.length >= 2, 'a straight-line fallback is used when the routing service is unreachable');
+});

@@ -542,7 +542,7 @@ function updatePickupHint() {
 const transportText = (t) => (!t ? '' : t.mode === 'self' ? 'Donor will bring it' : t.mode === 'volunteer' ? 'Volunteer pickup' : `${t.vehicleType}${t.vehicleNumber ? ' ' + t.vehicleNumber : ''}${t.driverName ? ', driver ' + t.driverName : ''}${t.driverPhone ? ' (' + t.driverPhone + ')' : ''} on the way${t.eta ? ', about ' + new Date(t.eta).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) : ''}`);
 function readSendP() {
   const out = {};
-  if ($('p-custom-toggle').checked) out.targetOrgDetails = { name: $('p-cf-name').value.trim(), phone: $('p-cf-phone').value.trim(), address: $('p-cf-address').value.trim() };
+  if ($('p-custom-toggle').checked) out.targetOrgDetails = { name: $('p-cf-name').value.trim(), phone: $('p-cf-phone').value.trim(), address: $('p-cf-address').value.trim(), ...((window.planCustom && window.planCustom()) || {}) };
   const mode = document.querySelector('input[name="p-tmode"]:checked').value;
   out.transport = mode === 'vehicle' ? { mode, vehicleType: $('p-tv-type').value, vehicleNumber: $('p-tv-number').value.trim(), driverName: $('p-tv-driver').value.trim(), driverPhone: $('p-tv-phone').value.trim(), ...($('p-tv-eta').value ? { eta: new Date($('p-tv-eta').value).toISOString() } : {}) } : { mode };
   return out;
@@ -923,6 +923,8 @@ async function handleDonorSubmit(e) {
   const fb = $('formFeedback');
   const checked = Array.from(document.querySelectorAll('input[name="safetyCheck"]:checked')).map((c) => c.value);
   const total = document.querySelectorAll('input[name="safetyCheck"]').length;
+  const planErr = window.planCheck && window.planCheck();
+  if (planErr) { fb.style.color = 'var(--red)'; fb.textContent = planErr; return; }
   const far = kmBetween(CAMPUS, { lat: parseFloat($('pickupLat').value), lng: parseFloat($('pickupLng').value) });
   if (far > 30 && !(await confirmDialog({ title: 'This pin looks far away', message: `The pickup pin is ${far.toFixed(0)} km from the campus area. People nearby will not see this food as close. Post it anyway?`, confirmText: 'Post anyway' }))) return;
   lastOwnAction = Date.now();
