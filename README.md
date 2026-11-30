@@ -28,6 +28,8 @@ CampusFoodShare/
 â”œâ”€â”€ backend/
 â”‚   â”œâ”€â”€ server.js                         REST API (about 47 endpoints) and static hosting of the frontend
 â”‚   â”œâ”€â”€ src/utils/matcher.js              Matching engine
+│   ├── src/tracking/delivery.js          Delivery tracking: receiver, vehicle, distance rules, notifications
+│   ├── src/tracking/routes.js            Delivery tracking: live endpoints, live map for everyone, GPS path, map helpers
 â”‚   â”œâ”€â”€ src/models, src/storage, src/utils, src/seed
 â”‚   â”œâ”€â”€ data/db.json                      Database file
 â”‚   â””â”€â”€ test/api.test.js                  31 automated API tests (npm test)
