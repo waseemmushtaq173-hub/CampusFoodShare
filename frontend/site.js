@@ -364,7 +364,9 @@
   }
   const seeItLive = (title) => { const card = [...document.querySelectorAll('#listings .listing-card')].find((c) => c.querySelector('h3') && c.querySelector('h3').textContent === title); (card || $('#food-listings')).scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 
-  const showError = (msg) => { const e = $('#form-error'); e.textContent = msg; e.hidden = !msg; };
+  const showError = (msg) => { const e = $('#form-error'); e.textContent = msg; e.hidden = !msg; if (msg) e.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+  /** The form disappears when a donation is posted, so bring the confirmation into view and say it out loud. */
+  const revealSuccess = () => { $('#donation-success').scrollIntoView({ behavior: 'smooth', block: 'center' }); liveToast('✅ Posted! Your food is live.'); };
   form.addEventListener('input', () => showError(''));
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
@@ -403,7 +405,7 @@
       $('#donation-success').innerHTML = `<div class="success-mark">✓</div><h3>Posted. Everyone can see it now.</h3>
         <p>"${esc(d.listing.foodTitle)}" is live in <b>Available food nearby</b> for NGOs, volunteers and visitors, and it is in your dashboard.</p>${d.listing.targetOrgName ? `<p><b>${esc(d.listing.targetOrgName)}</b> has been notified${d.listing.transport ? '. ' + esc(transportText(d.listing.transport)) : ''}.</p>` : ''}
         <div class="success-actions">${liveBtn}<a class="button ghost" href="/app/#/mylistings">Open my dashboard</a><button class="button ghost" type="button" id="donate-again">Share more food</button></div>`;
-      form.hidden = true; $('#donation-success').hidden = false;
+      form.hidden = true; $('#donation-success').hidden = false; revealSuccess();
       deliveryNote(d.listing.delivery, `/track.html?id=${encodeURIComponent(d.listing.id)}`);
       $('#donate-again').addEventListener('click', again);
       $('#see-live').addEventListener('click', () => seeItLive(d.listing.foodTitle));
@@ -417,7 +419,7 @@
         <p>${esc(d.message)} It is already visible in <b>Available food nearby</b>.</p>${d.targetOrgName ? `<p><b>${esc(d.targetOrgName)}</b> has been notified${d.ashramPhone ? '. It is not on the platform yet, so our team will phone them. You can also call them on <a href="tel:' + esc(d.ashramPhone) + '">' + esc(d.ashramPhone) + '</a>' : ' on the platform'}.</p>` : ''}${d.approximateLocation ? '<p class="soft">Your pickup is shown near the campus centre. Add details in your tracking page or call a team if the spot is hard to find.</p>' : ''}
         <label class="link-box">Your private tracking link<input readonly value="${esc(link)}" id="track-link" /></label>
         <div class="success-actions">${liveBtn}<button class="button primary" type="button" id="copy-link">Copy tracking link</button><a class="button ghost" href="#my-donations">Track my donation</a><button class="button ghost" type="button" id="donate-again">Share more food</button></div>`;
-      form.hidden = true; $('#donation-success').hidden = false;
+      form.hidden = true; $('#donation-success').hidden = false; revealSuccess();
       deliveryNote(d.delivery, `/track.html?id=${encodeURIComponent(d.id)}&token=${encodeURIComponent(d.token)}`);
       $('#copy-link').addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(link); e.target.textContent = 'Copied'; } catch (err) { $('#track-link').select(); } });
       $('#donate-again').addEventListener('click', again);

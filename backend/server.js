@@ -416,7 +416,7 @@ function sanitizeListing(l, user) {
     if (out.transport && out.transport.driverPhone) { const { driverPhone, ...t } = out.transport; out = { ...out, transport: t }; }
     if (out.targetOrgCustom) { const { phone, ...c } = out.targetOrgCustom; out = { ...out, targetOrgCustom: c }; }
   }
-  if (!privileged && out.delivery && out.delivery.vehicle) out = { ...out, delivery: { ...out.delivery, vehicle: null } };
+  if (!privileged && out.delivery && (out.delivery.vehicle || out.delivery.trail)) { const { trail, ...dv } = out.delivery; out = { ...out, delivery: { ...dv, vehicle: null } }; }
   if (user && l.targetOrgUserId && l.targetOrgUserId === user.id) out = { ...out, forMe: true };
   if (out.targetOrgUserId) { const { targetOrgUserId, ...rest } = out; out = rest; }
   if (!l.claimedBy || !l.claimedBy.handoverCode) return out;
@@ -941,7 +941,7 @@ function deliveryView(db, l, who) {
     id: l.id, foodTitle: l.foodTitle, foodType: l.foodType, quantityMeals: l.quantityMeals, weightKg: l.weightKg, status: l.status, useBefore: l.useBefore,
     pickup: { lat: l.location.lat, lng: l.location.lng, address: l.location.address },
     target: { name: l.targetOrgName, lat: p ? p.lat : null, lng: p ? p.lng : null, address: c ? c.address : (o && o.address) || '', phone: c ? c.phone : (o && o.phone) || '' },
-    transport: l.transport || null, delivery: l.delivery, donorName: l.donorName, donorPhone: l.donorPhone || '', who,
+    transport: l.transport || null, delivery: l.delivery, trail: (l.delivery && l.delivery.trail) || [], donorName: l.donorName, donorPhone: l.donorPhone || '', who,
   };
 }
 function advanceDelivery(db, l, stage, who) {
@@ -955,9 +955,11 @@ function advanceDelivery(db, l, stage, who) {
   const audience = l.targetOrgUserId ? [l.targetOrgUserId] : [];
   if (stage === 'on_the_way') {
     dl.status = 'on_the_way'; dl.departedAt = now;
+    dl.trail = [[l.location.lat, l.location.lng, Date.now()]];
     addNotification(db, { type: 'DELIVERY', title: 'Food is on the way', message: `${l.donorName}'s ${l.quantityMeals} meals ("${l.foodTitle}") have left for ${l.targetOrgName}.${dl.distanceKm != null ? ` About ${dl.distanceKm} km away.` : ''}`, channel: 'In-app alert to the ashram', audience });
   } else {
     dl.status = 'delivered'; dl.deliveredAt = now; dl.confirmedBy = who; dl.vehicle = null;
+    { const tp = targetPoint(db, l); if (tp) dl.trail = (dl.trail || []).concat([[tp.lat, tp.lng, Date.now()]]); }
     l.status = LISTING_STATUS.COLLECTED;
     if (l.claimedBy) l.claimedBy.collectedAt = now;
     else l.claimedBy = { ngoName: l.targetOrgName, volunteerName: (l.transport && l.transport.driverName) || l.donorName, volunteerPhone: (l.transport && l.transport.driverPhone) || '', claimedAt: dl.departedAt || now, collectedAt: now, viaDonorDelivery: true };
@@ -989,9 +991,25 @@ function liveView(db, l) {
     target: { name: base.target.name, lat: base.target.lat, lng: base.target.lng, address: l.targetOrgCustom ? '' : base.target.address, phone: '' },
     transport: l.transport ? { mode: l.transport.mode, vehicleType: l.transport.vehicleType } : null,
     delivery: { status: dl.status, distanceKm: dl.distanceKm, etaAt: dl.etaAt, departedAt: dl.departedAt || null, deliveredAt: dl.deliveredAt || null, vehicle: dl.status === 'on_the_way' ? dl.vehicle : null },
+    trail: dl.trail || [],
     progress: Number(prog.toFixed(3)), leftKm: dl.distanceKm != null ? Number((dl.distanceKm * (1 - prog)).toFixed(1)) : null,
   };
 }
+/** What the backend has stored about every donor-to-receiver delivery: who, where from, where to, distance, status, and the recorded path. */
+app.get('/api/system/deliveries', (req, res) => {
+  const db = readDb();
+  const rows = (db.listings || []).filter((l) => l.delivery).map((l) => {
+    const p = targetPoint(db, l), d = l.delivery;
+    return {
+      id: l.id, food: l.foodTitle, meals: l.quantityMeals, weightKg: l.weightKg, donor: l.donorName, receiver: l.targetOrgName,
+      pickup: { lat: l.location.lat, lng: l.location.lng, address: l.location.address }, drop: p ? { lat: p.lat, lng: p.lng } : null,
+      distanceKm: d.distanceKm, mode: l.transport && l.transport.mode, vehicle: l.transport && l.transport.vehicleType,
+      status: d.status, createdAt: l.createdAt, departedAt: d.departedAt || null, deliveredAt: d.deliveredAt || null,
+      lastPosition: d.vehicle || null, trailPoints: (d.trail || []).length,
+    };
+  }).sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt)).slice(0, 50);
+  res.json({ storedIn: 'database file: listings[].delivery (status, distance, vehicle position, trail of recorded positions)', count: rows.length, deliveries: rows });
+});
 app.get('/api/live', (req, res) => {
   const db = readDb();
   const live = (db.listings || []).filter((l) => l.delivery && l.delivery.status === 'on_the_way').map((l) => {
@@ -1040,7 +1058,13 @@ app.post('/api/delivery/:id/location', (req, res) => {
   const lat = Number((req.body || {}).lat), lng = Number((req.body || {}).lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ error: 'A valid location is required' });
   if (a.l.delivery.status !== 'on_the_way') return res.status(409).json({ error: 'Location is shared only while the vehicle is on the way' });
-  a.l.delivery.vehicle = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), at: new Date().toISOString() };
+  const dlv = a.l.delivery;
+  dlv.vehicle = { lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), at: new Date().toISOString() };
+  // keep the whole journey: every position the driver's phone sends, thinned if it grows long
+  dlv.trail = dlv.trail || [];
+  const prev = dlv.trail[dlv.trail.length - 1];
+  if (!prev || calculateHaversineDistance(prev[0], prev[1], dlv.vehicle.lat, dlv.vehicle.lng) > 0.01) dlv.trail.push([dlv.vehicle.lat, dlv.vehicle.lng, Date.now()]);
+  if (dlv.trail.length > 500) dlv.trail = dlv.trail.filter((_, i) => i % 2 === 0 || i === dlv.trail.length - 1);
   writeDb(db);
   res.json({ ok: true });
 });

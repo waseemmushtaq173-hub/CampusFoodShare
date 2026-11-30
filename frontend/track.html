@@ -211,7 +211,8 @@
     const c = route.coords, here = [v.lat, v.lng];
     let idx = 0, best = Infinity;
     c.forEach((p, i) => { const d = (p[0] - v.lat) ** 2 + (p[1] - v.lng) ** 2; if (d < best) { best = d; idx = i; } });
-    const done = D.delivery.status === 'delivered' ? c : D.delivery.status === 'scheduled' ? [] : c.slice(0, idx + 1).concat([here]);
+    const trail = (D.trail || []).map((q) => [q[0], q[1]]);
+    const done = D.delivery.status === 'delivered' ? c : D.delivery.status === 'scheduled' ? [] : trail.length > 2 ? trail.concat([here]) : c.slice(0, idx + 1).concat([here]);
     const left = D.delivery.status === 'delivered' ? [] : D.delivery.status === 'scheduled' ? c : [here].concat(c.slice(idx + 1));
     base = L.polyline(c, { color: '#0b3d2b', weight: 9, opacity: 0.12 }).addTo(map);
     if (left.length > 1) leftLine = L.polyline(left, { color: '#1b7a52', weight: 5, opacity: 0.75, dashArray: '1 10', lineCap: 'round' }).addTo(map);

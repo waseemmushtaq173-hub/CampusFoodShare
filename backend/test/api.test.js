@@ -677,3 +677,25 @@ test('anyone can watch a delivery that is on the road, without private details',
   assert.ok(!(await call('GET', '/api/live')).data.deliveries.some((d) => d.id === id));
   assert.equal((await call('GET', `/api/live/${id}`)).data.delivery.delivery.vehicle, null, 'no position once delivered');
 });
+
+test('the journey from donor to receiver is stored and listed in the backend', async () => {
+  const post = await call('POST', '/api/listings', listing({ location: { address: 'Whitefield', lat: 12.9698, lng: 77.75 }, targetOrgDetails: { name: 'Trail Ashram', phone: '+91 80 5550 7777', address: 'Hosur Road', lat: 12.93, lng: 77.61 }, transport: { mode: 'vehicle', vehicleType: 'Van' } }), tok.donor);
+  const id = post.data.listing.id;
+  await call('POST', `/api/delivery/${id}/stage`, { stage: 'on_the_way' }, tok.donor);
+  for (const [la, ln] of [[12.96, 77.72], [12.95, 77.69], [12.94, 77.65]]) await call('POST', `/api/delivery/${id}/location`, { lat: la, lng: ln }, tok.donor);
+  const rec = (await call('GET', '/api/system/deliveries')).data.deliveries.find((d) => d.id === id);
+  assert.ok(rec, 'the delivery is listed');
+  assert.equal(rec.receiver, 'Trail Ashram');
+  assert.equal(rec.pickup.lat, 12.9698);
+  assert.equal(rec.drop.lng, 77.61);
+  assert.equal(rec.status, 'on_the_way');
+  assert.ok(rec.distanceKm > 10 && rec.trailPoints === 4, 'pickup plus three recorded positions');
+  assert.ok(!JSON.stringify(rec).includes('5550 7777'), 'no phone numbers in the console');
+  assert.equal((await call('GET', `/api/delivery/${id}`, undefined, tok.donor)).data.delivery.trail.length, 4);
+  assert.equal((await call('GET', '/api/listings?status=posted')).data.listings.find((l) => l.id === id).delivery.trail, undefined, 'the public list does not carry the path');
+  await call('POST', `/api/delivery/${id}/stage`, { stage: 'delivered' }, tok.donor);
+  assert.equal((await call('GET', `/api/delivery/${id}`, undefined, tok.donor)).data.delivery.trail.length, 5, 'the drop point closes the path');
+  const exported = JSON.parse(fs.readFileSync(path.join(path.dirname(DB), 'deliveries.json'), 'utf8'));
+  const row = exported.deliveries.find((d) => d.id === id);
+  assert.ok(row && row.receiver.name === 'Trail Ashram' && row.receiver.lat === 12.93 && row.pickup.lat === 12.9698 && row.path.length === 5 && row.delivery.status === 'delivered', 'a readable deliveries.json is written next to the database');
+});

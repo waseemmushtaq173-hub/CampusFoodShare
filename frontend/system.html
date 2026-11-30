@@ -84,6 +84,9 @@
         <li><b>6. Verified handover</b>Volunteer enters the PIN, food is marked collected and counted in the impact numbers.</li>
       </ol></section>
 
+    <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2>🚚 Delivery tracking records</h2><p class="sub" style="margin:0">Stored by the backend for every donor-to-receiver delivery: where from, where to, distance, status and the recorded path. Refreshes by itself.</p></div><a href="/api/system/deliveries" target="_blank" rel="noopener">Raw JSON ↗</a></div>
+      <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Food</th><th>Donor → Receiver</th><th>From (lat, lng)</th><th>To (lat, lng)</th><th>km</th><th>Status</th><th>Path points</th><th>Last seen</th><th></th></tr></thead><tbody id="deliveries"></tbody></table></div><p class="sub" id="deliveries-empty" style="margin:10px 0 0" hidden>No deliveries yet. Post food to a specific ashram with a vehicle and it appears here.</p></section>
+
     <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2>Live request log</h2><p class="sub" style="margin:0">Every API call the backend handles (method, route, status, time). Click a sample call, then watch it appear.</p></div>
       <div class="row" style="margin:0"><button class="ghost" data-call="/api/impact">GET impact</button><button class="ghost" data-call="/api/organizations">GET organizations</button><button class="ghost" data-call="/api/listings?status=posted">GET listings</button></div></div>
       <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Time</th><th>Method</th><th>Route</th><th>Status</th><th>ms</th></tr></thead><tbody id="log"></tbody></table></div></section>
@@ -120,6 +123,13 @@
       if (!r || !r.ok) return;
       $('#log').innerHTML = r.data.logs.slice(0, 40).map((l) => `<tr><td>${new Date(l.at).toLocaleTimeString()}</td><td class="m m-${l.method}">${l.method}</td><td class="p">${esc(l.route)}</td><td class="s${String(l.status)[0]}">${l.status}</td><td>${l.ms}</td></tr>`).join('');
     }
+    async function deliveries() {
+      const r = await get('/api/system/deliveries').catch(() => null);
+      if (!r || !r.ok) return;
+      const ll = (p) => (p ? `${p.lat}, ${p.lng}` : '–');
+      $('#deliveries-empty').hidden = r.data.deliveries.length > 0;
+      $('#deliveries').innerHTML = r.data.deliveries.map((d) => `<tr><td><b>${esc(d.food)}</b><br><small>${esc(d.meals)} meals${d.vehicle ? ' · ' + esc(d.vehicle) : d.mode === 'self' ? ' · donor brings it' : ''}</small></td><td>${esc(d.donor)} → <b>${esc(d.receiver)}</b></td><td class="p">${ll(d.pickup)}<br><small>${esc(d.pickup.address)}</small></td><td class="p">${ll(d.drop)}</td><td>${d.distanceKm != null ? esc(d.distanceKm) : '–'}</td><td><span class="acc ${d.status === 'delivered' ? 'public' : 'admin'}">${esc(String(d.status).replace('_', ' '))}</span></td><td>${esc(d.trailPoints)}</td><td>${d.lastPosition ? esc(new Date(d.lastPosition.at).toLocaleTimeString()) : '–'}</td><td><a href="/track.html?id=${encodeURIComponent(d.id)}" target="_blank" rel="noopener">Map ↗</a></td></tr>`).join('');
+    }
     $('#rfilter').addEventListener('input', drawRoutes);
     document.querySelectorAll('[data-call]').forEach((b) => b.addEventListener('click', async () => { await get(b.dataset.call); logs(); }));
 
@@ -138,8 +148,8 @@
       $('#m-results').innerHTML = d.matches.slice(0, 5).map((m) => `<div class="m"><div class="sc">${m.score}</div><div><b>${esc(m.organization.name)}</b><small>${esc(m.organization.type)} · ${m.distanceKm} km · ${esc(m.reasons.slice(0, 3).join(' · '))}</small>${m.warnings.length ? `<small style="color:var(--amber)">${esc(m.warnings.join('. '))}</small>` : ''}</div><span class="tag ${m.takesAll ? '' : 'w'}">${m.takesAll ? 'takes all' : m.canTakeKg + ' kg'}</span></div>`).join('') + (d.excluded.length ? `<small style="color:var(--muted)">Excluded: ${d.excluded.map((x) => esc(x.organization.name) + ' (' + esc(x.reason) + ')').join('; ')}</small>` : '');
       logs();
     });
-    status(); logs(); $('#mform').requestSubmit();
-    setInterval(status, 6000); setInterval(logs, 3000);
+    status(); logs(); deliveries(); $('#mform').requestSubmit();
+    setInterval(status, 6000); setInterval(logs, 3000); setInterval(deliveries, 5000);
   </script>
 </body>
 </html>
