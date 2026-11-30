@@ -84,4 +84,7 @@ function sweepExpiredListings() {
   return { db, expiredSwept: updatedCount };
 }
 
+// create deliveries.json as soon as the backend starts, so it is always there to open
+try { exportDeliveries(readDb()); } catch (e) { /* the file is optional */ }
+
 module.exports = { readDb, writeDb, sweepExpiredListings, addNotification, DB_FILE_PATH };
