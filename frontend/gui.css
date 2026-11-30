@@ -4,7 +4,7 @@
 .gui-cards button span{font-size:36px;line-height:1}
 .gui-cards button:hover{transform:translateY(-1px);box-shadow:0 8px 20px rgba(24,53,42,.1)}
 .gui-cards button.on{border-color:var(--primary,var(--cf-green));background:var(--primary-tint,var(--cf-mint));box-shadow:0 0 0 4px rgba(40,123,80,.15)}
-.gui-hidden{position:absolute!important;opacity:0;width:1px;height:1px;overflow:hidden;pointer-events:none}
+.gui-hidden{position:absolute!important;left:0;top:0;opacity:0;width:1px;height:1px;overflow:hidden;pointer-events:none;clip-path:inset(50%)}
 .gui-chips{display:flex;flex-wrap:wrap;gap:8px;margin:4px 0 8px}
 .gui-chips button{border:2px solid var(--border,var(--cf-line));background:var(--surface,#fff);border-radius:999px;padding:10px 16px;min-height:44px;font:700 14px var(--cf-font);cursor:pointer;color:var(--text,var(--cf-ink));transition:.15s}
 .gui-chips button.on{border-color:var(--primary,var(--cf-green));background:var(--primary-tint,var(--cf-mint));color:var(--primary,var(--cf-green-dark))}
