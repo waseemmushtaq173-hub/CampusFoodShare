@@ -9,7 +9,7 @@ const { analyzeFoodFreshness } = require('./src/utils/aiFoodDetector');
 const { hashPassword, verifyPassword, hashAllPasswords, publicUser } = require('./src/utils/auth');
 const { USER_ROLES, SIGNUP_ROLES, LISTING_STATUS, FOOD_TYPES, FOOD_SAFETY_CHECKLIST, validateListingPayload } = require('./src/models/schemas');
 const { match: matchOrgs, describe: describeOrg, validateOrganization, KG_PER_MEAL, ORG_TYPES } = require('./src/utils/matcher');
-const { readDb, writeDb, sweepExpiredListings, addNotification } = require('./src/storage/db');
+const { readDb, writeDb, sweepExpiredListings, addNotification, buildDeliveryRows } = require('./src/storage/db');
 const { generateSeedData } = require('./src/seed/seedFaker');
 
 const app = express();
@@ -998,6 +998,8 @@ function liveView(db, l) {
 /** What the backend has stored about every donor-to-receiver delivery: who, where from, where to, distance, status, and the recorded path. */
 app.get('/api/system/deliveries', (req, res) => {
   const db = readDb();
+  // admins can ask for the complete records (recorded path and contact numbers) with ?full=1; everyone else gets the summary
+  if (req.query.full && req.user && req.user.role === USER_ROLES.ADMIN) { const rows = buildDeliveryRows(db); return res.json({ count: rows.length, deliveries: rows }); }
   const rows = (db.listings || []).filter((l) => l.delivery).map((l) => {
     const p = targetPoint(db, l), d = l.delivery;
     return {

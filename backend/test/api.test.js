@@ -699,3 +699,13 @@ test('the journey from donor to receiver is stored and listed in the backend', a
   const row = exported.deliveries.find((d) => d.id === id);
   assert.ok(row && row.receiver.name === 'Trail Ashram' && row.receiver.lat === 12.93 && row.pickup.lat === 12.9698 && row.path.length === 5 && row.delivery.status === 'delivered', 'a readable deliveries.json is written next to the database');
 });
+
+test('admins can download the complete delivery records, everyone else gets the summary', async () => {
+  const post = await call('POST', '/api/listings', listing({ location: { address: 'Gate 3', lat: 12.97, lng: 77.59 }, targetOrgDetails: { name: 'Sync Ashram', phone: '+91 80 5550 3333', address: 'Hosur Road', lat: 12.95, lng: 77.6 }, transport: { mode: 'self' } }), tok.donor);
+  await call('POST', `/api/delivery/${post.data.listing.id}/stage`, { stage: 'on_the_way' }, tok.donor);
+  const open = (await call('GET', '/api/system/deliveries?full=1')).data.deliveries.find((d) => d.id === post.data.listing.id);
+  assert.ok(open && open.path === undefined && typeof open.donor === 'string', 'the public summary has no path and only a donor name');
+  assert.ok(!JSON.stringify(open).includes('5550 3333'));
+  const full = (await call('GET', '/api/system/deliveries?full=1', undefined, tok.admin)).data.deliveries.find((d) => d.id === post.data.listing.id);
+  assert.ok(full && Array.isArray(full.path) && full.path.length === 1 && full.receiver.phone === '+91 80 5550 3333' && full.donor.name, 'admins get the full record');
+});

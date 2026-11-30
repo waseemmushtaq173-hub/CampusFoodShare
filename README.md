@@ -144,3 +144,8 @@ Browsers only allow GPS on **https** pages (or `localhost`). Opening `http://<yo
 
 ### Live view for everyone waiting
 Once a courier taps **Vehicle has left**, the delivery appears in **Food on the way right now** on the website, and anyone can open a read-only live map (`/api/live`, `/api/live/:id`: position, route and progress only, no phone numbers or driver details). The donor can send the courier a link (**Send tracking link to the driver**); the courier's phone then shares the live GPS position.
+
+### Seeing delivery data in VS Code
+- `backend/data/deliveries.json` is rewritten by the backend every time a delivery changes (donor, receiver, coordinates, vehicle, status and the recorded path). It only reflects the machine the backend runs on.
+- `npm run sample:delivery` (with `npm start` running in another terminal) creates one complete sample delivery locally so the file fills up.
+- `npm run pull:deliveries` copies the live Render deliveries (full records, via the admin account) into `backend/data/deliveries.json`.
