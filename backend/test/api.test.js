@@ -709,3 +709,45 @@ test('admins can download the complete delivery records, everyone else gets the 
   const full = (await call('GET', '/api/system/deliveries?full=1', undefined, tok.admin)).data.deliveries.find((d) => d.id === post.data.listing.id);
   assert.ok(full && Array.isArray(full.path) && full.path.length === 1 && full.receiver.phone === '+91 80 5550 3333' && full.donor.name, 'admins get the full record');
 });
+
+test('every donation, sign-up and claim is kept in the records register, even after withdrawal or a demo reset', async () => {
+  const guest = await call('POST', '/api/listings', listing({ foodTitle: 'Register me', donorName: 'Record Mess' }), tok.donor);
+  assert.equal(guest.status, 201);
+  const id = guest.data.listing.id;
+  const vol = await call('POST', '/api/auth/signup', { name: 'New Volunteer', email: 'newvol@test.io', password: 'secret1', role: 'volunteer', phone: '+91 90000 44444' });
+  await call('PATCH', `/api/admin/users/${vol.data.user.id}`, { approval: 'approved' }, tok.admin);
+  assert.equal((await call('POST', `/api/listings/${id}/claim`, { ngoName: 'Helping Hands', volunteerName: 'New Volunteer' }, vol.data.token)).status, 200);
+  assert.equal((await call('GET', '/api/admin/records', undefined, tok.donor)).status, 403, 'only the admin sees personal records');
+  assert.equal((await call('GET', '/api/admin/records')).status, 401);
+  let rec = (await call('GET', '/api/admin/records', undefined, tok.admin)).data;
+  const don = rec.donations.find((d) => d.id === id);
+  assert.match(don.recordNo, /^DON-\d{4}$/);
+  assert.equal(don.donorName, 'Record Mess');
+  assert.equal(don.volunteer, 'New Volunteer');
+  assert.equal(don.claimedByNgo, 'Helping Hands');
+  const person = rec.people.find((p) => p.email === 'newvol@test.io');
+  assert.ok(person && person.role === 'volunteer' && /^USR-\d{4}$/.test(person.recordNo) && person.demoAccount === false);
+  assert.ok(!JSON.stringify(rec).includes('scrypt$'), 'no password hashes in the register');
+  const gone = await call('POST', '/api/listings', listing({ foodTitle: 'Withdraw me' }), tok.donor);
+  await call('DELETE', `/api/listings/${gone.data.listing.id}`, undefined, tok.donor);
+  assert.equal((await call('POST', '/api/reset-demo', {}, tok.admin)).status, 200);
+  rec = (await call('GET', '/api/admin/records', undefined, tok.admin)).data;
+  assert.equal(rec.donations.find((d) => d.id === gone.data.listing.id).status, 'withdrawn');
+  assert.equal(rec.donations.find((d) => d.id === id).recordNo, don.recordNo, 'record numbers never change');
+  assert.ok(rec.people.some((p) => p.email === 'newvol@test.io'));
+  assert.ok((await call('GET', '/api/listings?includeExpired=true')).data.listings.some((l) => l.id === id), 'a demo reset keeps real donations');
+  const csv = await fetch(`${BASE}/api/admin/records/export?type=donations`, { headers: { Authorization: `Bearer ${(await signin('admin@campusfoodshare.org', 'admin123', 'admin'))}` } });
+  assert.equal(csv.status, 200);
+  assert.match(await csv.text(), /recordNo,id[\s\S]*Record Mess/);
+});
+
+test('recurring surplus schedules belong to their donor', async () => {
+  const donor = await signin('donor@campusfoodshare.org', 'donor123', 'donor');
+  assert.equal((await call('POST', '/api/schedules', { foodTitle: 'x' }, donor)).status, 400);
+  const made = await call('POST', '/api/schedules', { foodTitle: 'Evening rice', foodType: 'Veg', quantityMeals: 30, days: [1, 3, 5], time: '19:30', location: { address: 'Mess', lat: 12.97, lng: 77.59 } }, donor);
+  assert.equal(made.status, 201);
+  assert.ok((await call('GET', '/api/schedules', undefined, donor)).data.schedules.some((s) => s.id === made.data.schedule.id));
+  const ngo = await signin('ngo@campusfoodshare.org', 'ngo123', 'ngo');
+  assert.equal((await call('GET', '/api/schedules', undefined, ngo)).status, 403);
+  assert.equal((await call('DELETE', `/api/schedules/${made.data.schedule.id}`, undefined, donor)).status, 200);
+});

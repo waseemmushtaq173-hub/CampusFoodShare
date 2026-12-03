@@ -1,6 +1,7 @@
 const fs = require('fs');
 const path = require('path');
 const { LISTING_STATUS } = require('../models/schemas');
+const { updateRegister } = require('../records/register');
 const DB_FILE_PATH = process.env.DB_FILE_PATH
   ? path.resolve(process.env.DB_FILE_PATH)
   : path.join(__dirname, '../../data/db.json');
@@ -22,6 +23,12 @@ function readDb() {
  * A readable copy of every donor-to-receiver delivery, written next to the database file (backend/data/deliveries.json)
  * every time something changes: who, where from, where to, distance, status and the recorded path of the vehicle.
  */
+// the permanent register lives next to the database file
+const RECORDS_PATH = path.join(path.dirname(DB_FILE_PATH), process.env.DB_FILE_PATH ? `${path.basename(DB_FILE_PATH, '.json')}.records.json` : 'records.json');
+function keepRecords(data) {
+  try { updateRegister(RECORDS_PATH, data); } catch (e) { console.error('Could not update the records register:', e.message); }
+}
+
 function buildDeliveryRows(data) {
   return (data.listings || []).filter((l) => l.delivery).map((l) => {
     const org = l.targetOrgId ? (data.organizations || []).find((o) => o.id === l.targetOrgId) : null;
@@ -52,6 +59,7 @@ function writeDb(data) {
   ensureDbFile();
   fs.writeFileSync(DB_FILE_PATH, JSON.stringify(data, null, 2), 'utf-8');
   exportDeliveries(data);
+  keepRecords(data);
 }
 
 function addNotification(db, { type, title, message, channel = 'In-App + SMS/Telegram Alert', audience }) {
@@ -89,6 +97,6 @@ function sweepExpiredListings() {
 }
 
 // create deliveries.json as soon as the backend starts, so it is always there to open
-try { exportDeliveries(readDb()); } catch (e) { /* the file is optional */ }
+try { const current = readDb(); exportDeliveries(current); keepRecords(current); } catch (e) { /* the files are optional */ }
 
-module.exports = { readDb, writeDb, sweepExpiredListings, addNotification, buildDeliveryRows, DB_FILE_PATH };
+module.exports = { readDb, writeDb, sweepExpiredListings, addNotification, buildDeliveryRows, DB_FILE_PATH, RECORDS_PATH };

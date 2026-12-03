@@ -21,4 +21,12 @@ const PASSWORD = process.env.ADMIN_PASSWORD || 'admin123';
   const file = process.env.OUT_FILE || path.join(__dirname, '..', 'backend', 'data', 'deliveries.json');
   fs.writeFileSync(file, JSON.stringify({ note: `Copied from ${BASE} on ${new Date().toLocaleString()}. Run "npm run pull:deliveries" again to refresh.`, count: data.count, deliveries: data.deliveries }, null, 2), 'utf-8');
   console.log(`Saved ${data.count} deliveries to ${path.relative(process.cwd(), file) || file}`);
+  // the complete register too: who donated, who signed up, who claimed
+  const rr = await fetch(`${BASE}/api/admin/records`, { headers: { Authorization: `Bearer ${login.token}` }, signal: AbortSignal.timeout(90000) });
+  if (rr.ok) {
+    const records = await rr.json();
+    const recordsFile = process.env.OUT_FILE ? `${process.env.OUT_FILE}.records.json` : path.join(__dirname, '..', 'backend', 'data', 'records-live.json');
+    fs.writeFileSync(recordsFile, JSON.stringify({ note: `Records copied from ${BASE} on ${new Date().toLocaleString()}. Contains personal details: do not share.`, ...records }, null, 2), 'utf-8');
+    console.log(`Saved ${records.donations.length} donations and ${records.people.length} people to ${path.relative(process.cwd(), recordsFile) || recordsFile}`);
+  }
 })().catch((e) => { console.error('Failed:', e.message); process.exit(1); });

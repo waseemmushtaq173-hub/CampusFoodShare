@@ -310,3 +310,9 @@ body.easy .cmd-btn, body.easy .live-badge, body.easy .page-heading p { display: 
 .far-box strong{font-size:13px}.far-box p{margin:5px 0 0;font-size:12px;line-height:1.55}.far-ico{font-size:26px;line-height:1}
 .far-box.near{background:var(--primary-tint)}
 @media(max-width:620px){.v-chips{grid-template-columns:repeat(3,1fr)}}
+
+.table-scroll{overflow:auto;max-height:60vh;border:1px solid var(--border);border-radius:12px}
+.data-table{width:100%;border-collapse:collapse;font-size:.83rem;white-space:nowrap}
+.data-table th{position:sticky;top:0;background:var(--surface-2);text-align:left;padding:9px 12px;font-size:.72rem;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}
+.data-table td{padding:9px 12px;border-top:1px solid var(--border)}
+.data-table tr:hover td{background:var(--primary-tint)}

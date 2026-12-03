@@ -648,8 +648,8 @@ function renderSettings() {
         <div class="soon-row"><span>Larger text and buttons</span><button class="btn btn-secondary btn-sm" id="setEasy">Toggle</button></div></div>
       <div class="panel"><h2>Notifications</h2>
         <div class="soon-row"><span>In-app alerts<div class="meta">Live updates inside the app</div></span><span class="switch on"></span></div>
-        ${soonRow('SMS alerts', 'Text messages for nearby surplus')}${soonRow('WhatsApp alerts', 'Claim by replying to a message')}${soonRow('Email digest', 'A daily summary of your activity')}</div>
-      <div class="panel"><h2>Your data</h2>${soonRow('Download my data', 'Export everything we hold about you')}</div>
+        <div class="soon-row"><span>WhatsApp<div class="meta">Admins send alerts with one tap; couriers get the tracking link</div></span><span class="badge badge-posted">On</span></div></div>
+      <div class="panel"><h2>Your data</h2><div class="soon-row"><span>Download my data<div class="meta">Your profile and your listings as a file</div></span><button class="btn btn-secondary btn-sm" data-mydata>Download</button></div></div>
     </div></div>`;
   $('setLang').value = lang; $('setTheme').value = document.documentElement.dataset.theme;
   $('setLang').addEventListener('change', (e) => setLang(e.target.value));

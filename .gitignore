@@ -5,3 +5,5 @@ backend/data/deliveries.json
 
 .claude/
 .devconfig/
+backend/data/records.json
+backend/data/records-live.json

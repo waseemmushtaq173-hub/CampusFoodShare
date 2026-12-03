@@ -43,6 +43,18 @@ function isDemoData(db) {
   return db.meta ? db.meta.demo !== false : (db.users || []).some((u) => u.id === 'usr-admin-1');
 }
 
+/** Carries everything real people created over into freshly generated sample data. */
+function keepRealData(fresh, db) {
+  const seedUserIds = new Set(fresh.users.map((u) => u.id));
+  fresh.users = fresh.users.concat((db.users || []).filter((u) => !seedUserIds.has(u.id)));
+  fresh.listings = (db.listings || []).filter((l) => l.source || (l.claimedBy && isRealUserId(l.claimedBy.userId))).concat(fresh.listings);
+  const seen = new Set();
+  fresh.listings = fresh.listings.filter((l) => (seen.has(l.id) ? false : seen.add(l.id)));
+  fresh.requests = (db.requests || []).filter((r) => !String(r.id).startsWith('req-seed')).concat(fresh.requests || []);
+  fresh.tracking = db.tracking || [];
+  fresh.schedules = db.schedules || [];
+  fresh.messages = db.messages || [];
+}
 function ensureFreshDemo() {
   if (process.env.DEMO_MODE === 'off') return false;
   const { db } = sweepExpiredListings();
@@ -50,12 +62,9 @@ function ensureFreshDemo() {
   const open = (db.listings || []).filter((l) => l.status === LISTING_STATUS.POSTED).length;
   if (open >= 3) return false;
   const fresh = generateSeedData();
-  const seedIds = new Set(fresh.users.map((u) => u.id));
-  const mine = (db.users || []).filter((u) => !seedIds.has(u.id));
   hashAllPasswords(fresh);
-  fresh.users = fresh.users.concat(mine);
+  keepRealData(fresh, db);
   fresh.sessions = db.sessions || [];
-  fresh.messages = db.messages || [];
   fresh.organizations = db.organizations || fresh.organizations;
   writeDb(fresh);
   return true;
@@ -115,6 +124,8 @@ app.use('/api', (req, res, next) => {
 /** A donor may direct food to one organisation. It is reserved for that organisation for 30 minutes. */
 const { resolveTarget, cleanTransport, farDeliveryError, deliveryFields, notifyTarget } = require('./src/tracking/delivery');
 const registerTrackingRoutes = require('./src/tracking/routes');
+const registerRecordRoutes = require('./src/records/routes');
+const { isRealUserId } = require('./src/records/register');
 const visibleNotifications = (db, user) => (db.notifications || []).filter((n) => !n.audience || (user && (user.role === USER_ROLES.ADMIN || n.audience.includes(user.id))));
 
 function requireRole(...roles) {
@@ -796,6 +807,7 @@ app.get('/api/public/donations/:id', (req, res) => {
 
 // delivery tracking, live map and map helper endpoints live in backend/src/tracking/
 registerTrackingRoutes(app, { readDb, writeDb, sha, crypto });
+registerRecordRoutes(app, { readDb, writeDb, requireRole, newId });
 
 app.post('/api/public/donations/:id/withdraw', (req, res) => {
   const db = readDb();
@@ -1012,10 +1024,10 @@ app.post('/api/reset-demo', requireRole(USER_ROLES.ADMIN), (req, res) => {
   const before = readDb();
   const seeded = generateSeedData();
   hashAllPasswords(seeded);
+  keepRealData(seeded, before);
   // people whose accounts still exist after the reset stay signed in
   const ids = new Set(seeded.users.map((u) => u.id));
   seeded.sessions = (before.sessions || []).filter((x) => ids.has(x.userId) && x.exp > Date.now());
-  seeded.messages = before.messages || [];
   writeDb(seeded);
   res.json({ message: 'Demo reset' });
 });

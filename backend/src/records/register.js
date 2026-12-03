@@ -1,0 +1,102 @@
+/**
+ * THE PERMANENT RECORDS REGISTER  (backend/data/records.json)
+ *
+ * Every time the database is saved, this copies each real record into a register that only ever grows:
+ *   donations  who donated what, from where, to whom, who claimed or delivered it, and what happened (also withdrawn ones)
+ *   people     everyone who has an account: donors, NGOs, volunteers, admins (never any password)
+ *   requests   people who asked for food, and who helped them
+ *   messages   messages sent from the website
+ * Each record gets a number (DON-0001, USR-0001 ...). Demo resets and refreshes cannot erase it.
+ * It contains phone numbers and emails, so it is read through the admin account only and is never uploaded to git.
+ */
+const fs = require('fs');
+
+const isRealUserId = (id) => /^usr-[0-9a-f]{10}$/.test(String(id || ''));
+const empty = () => ({ donations: {}, people: {}, requests: {}, messages: {}, counters: { DON: 0, USR: 0, REQ: 0, MSG: 0 } });
+
+function readRegister(file) {
+  try {
+    const r = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    return { ...empty(), ...r };
+  } catch (e) { return empty(); }
+}
+
+function donationRow(db, l) {
+  const c = l.claimedBy;
+  return {
+    id: l.id,
+    createdAt: l.createdAt,
+    postedFrom: l.source === 'public-form' ? 'Public website (no account)' : l.source === 'platform' ? 'Platform account' : 'Sample listing',
+    donorName: l.donorName, donorPhone: l.donorPhone || '', donorAccountId: l.donorId && l.donorId !== 'guest' ? l.donorId : '',
+    food: l.foodTitle, foodType: l.foodType, meals: l.quantityMeals, kg: l.weightKg,
+    pickupAddress: (l.location && l.location.address) || '', pickupLat: l.location && l.location.lat, pickupLng: l.location && l.location.lng,
+    sentTo: l.targetOrgName || '',
+    transport: l.transport ? [l.transport.mode, l.transport.vehicleType, l.transport.vehicleNumber, l.transport.driverName].filter(Boolean).join(' · ') : '',
+    status: l.status,
+    claimedByNgo: c ? c.ngoName : '', volunteer: c ? c.volunteerName : '', volunteerPhone: c ? c.volunteerPhone || '' : '', volunteerAccountId: c ? c.userId || '' : '',
+    claimedAt: c ? c.claimedAt : '', collectedAt: c ? c.collectedAt || '' : '',
+    deliveryStatus: l.delivery ? l.delivery.status : '', distanceKm: l.delivery && l.delivery.distanceKm != null ? l.delivery.distanceKm : '',
+  };
+}
+
+function updateRegister(file, db) {
+  const reg = readRegister(file);
+  const put = (bucket, prefix, id, row) => {
+    const prev = reg[bucket][id];
+    reg[bucket][id] = { recordNo: prev ? prev.recordNo : `${prefix}-${String(++reg.counters[prefix]).padStart(4, '0')}`, ...row };
+  };
+
+  const present = new Set();
+  // oldest first, so record numbers follow the order things happened
+  for (const l of [...(db.listings || [])].reverse()) {
+    // real donations, plus sample listings that a real volunteer or NGO has acted on
+    if (!l.source && !(l.claimedBy && isRealUserId(l.claimedBy.userId))) continue;
+    present.add(l.id);
+    put('donations', 'DON', l.id, donationRow(db, l));
+  }
+  for (const [id, r] of Object.entries(reg.donations)) {
+    if (!present.has(id) && !['collected', 'expired', 'withdrawn'].includes(r.status)) r.status = 'withdrawn';
+  }
+  for (const u of db.users || []) {
+    put('people', 'USR', u.id, {
+      id: u.id, name: u.name, role: u.role, email: u.email, phone: u.phone || '', organization: u.organization || '',
+      approval: u.suspended ? 'suspended' : u.approval || 'approved', demoAccount: !isRealUserId(u.id), signedUpAt: u.createdAt || '',
+    });
+  }
+  for (const q of [...(db.requests || [])].reverse()) {
+    if (String(q.id).startsWith('req-seed')) continue;
+    put('requests', 'REQ', q.id, {
+      id: q.id, createdAt: q.createdAt, name: q.name || '', phone: q.phone || '', people: q.people, lat: q.lat, lng: q.lng, status: q.status,
+      acceptedBy: q.acceptedBy ? q.acceptedBy.name : '', helpedBy: q.helpedBy || '',
+    });
+  }
+  for (const m of [...(db.messages || [])].reverse()) put('messages', 'MSG', m.id, { id: m.id, createdAt: m.createdAt, name: m.name, email: m.email, message: m.message });
+
+  fs.writeFileSync(file, JSON.stringify({ note: 'Permanent records register. Written by the backend on every change. Contains personal details: do not share or upload.', ...reg }, null, 2), 'utf-8');
+}
+
+const newestFirst = (obj, key) => Object.values(obj).sort((a, b) => String(b[key]).localeCompare(String(a[key])) || String(b.recordNo).localeCompare(String(a.recordNo)));
+
+function listRegister(file) {
+  const r = readRegister(file);
+  return {
+    donations: newestFirst(r.donations, 'createdAt'),
+    people: newestFirst(r.people, 'signedUpAt'),
+    requests: newestFirst(r.requests, 'createdAt'),
+    messages: newestFirst(r.messages, 'createdAt'),
+  };
+}
+
+/** CSV for Excel. Cells that a spreadsheet would run as a formula are quoted as text. */
+function toCsv(rows) {
+  if (!rows.length) return '';
+  const cols = [...new Set(rows.flatMap((r) => Object.keys(r)))];
+  const cell = (v) => {
+    let s = String(v ?? '');
+    if (/^[=@\t\r]/.test(s) || /^[+-](?![\d\s])/.test(s)) s = `'${s}`;
+    return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  return [cols.join(','), ...rows.map((r) => cols.map((c) => cell(r[c])).join(','))].join('\r\n');
+}
+
+module.exports = { updateRegister, listRegister, toCsv, isRealUserId };

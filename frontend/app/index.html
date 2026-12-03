@@ -213,13 +213,12 @@
               <div class="panel">
                 <h2>Freshness estimate</h2>
                 <p class="muted">A quick estimate from the dish and time since cooking. It does not replace a smell and taste check.</p>
-                <div class="ai-row"><input type="file" id="foodImageInput" accept="image/*" class="input" disabled title="Photo analysis is coming soon" /><button type="button" id="runAiScanBtn" class="btn btn-secondary btn-sm">Estimate</button></div>
+                <div class="ai-row"><input type="file" id="foodImageInput" accept="image/*" class="input" disabled hidden /><button type="button" id="runAiScanBtn" class="btn btn-secondary btn-sm">Estimate</button></div>
                 <div id="aiScanResult" class="ai-banner">Not estimated yet</div>
-                <div class="soon-row" style="margin-top:12px"><span>Photo analysis <span class="soon-pill">Soon</span><div class="meta">Grade freshness from a photo of the food</div></span></div>
               </div>
               <div class="panel">
                 <h3>Scheduling</h3>
-                <div class="soon-row"><span>Repeat every day <span class="soon-pill">Soon</span><div class="meta">Post the same surplus automatically</div></span><span class="switch"></span></div>
+                <div class="soon-row"><span>Left over regularly?<div class="meta">Save it once and post it with one tap</div></span><a class="btn btn-secondary btn-sm" href="#/schedules">Set up schedule</a></div>
               </div>
               <div class="panel">
                 <h3>How a handover works</h3>
@@ -417,5 +416,6 @@
   <script src="easy.js"></script>
   <script src="ux.js"></script>
   <script src="plan.js"></script>
+  <script src="records.js"></script>
 </body>
 </html>
