@@ -35,11 +35,22 @@ app.get('/api/geo/search', async (req, res) => {
   if (geoLimited(req.ip || 'unknown')) return res.status(429).json({ error: 'Too many searches. Please wait a minute' });
   const q = String(req.query.q || '').trim().slice(0, 160);
   if (q.length < 3) return res.status(400).json({ error: 'Type at least 3 characters' });
+  const found = (lat, lng, label) => res.json({ found: true, lat: Number(Number(lat).toFixed(5)), lng: Number(Number(lng).toFixed(5)), label });
+  let answered = false;
+  // two free map services: if the first refuses or finds nothing, ask the second
   try {
     const g = await geoFetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=in&q=${encodeURIComponent(q)}`);
-    if (!g[0]) return res.json({ found: false });
-    res.json({ found: true, lat: Number(Number(g[0].lat).toFixed(5)), lng: Number(Number(g[0].lon).toFixed(5)), label: String(g[0].display_name).split(',').slice(0, 3).join(',') });
-  } catch (e) { res.status(502).json({ error: 'Map search is not reachable right now' }); }
+    answered = true;
+    if (g[0]) return found(g[0].lat, g[0].lon, String(g[0].display_name).split(',').slice(0, 3).join(','));
+  } catch (e) { /* try the backup */ }
+  try {
+    const g = await geoFetch(`https://photon.komoot.io/api/?limit=5&lang=en&lat=12.97&lon=77.59&q=${encodeURIComponent(q)}`);
+    answered = true;
+    const f = (g.features || []).find((x) => x.properties && x.properties.countrycode === 'IN');
+    if (f) { const pr = f.properties; return found(f.geometry.coordinates[1], f.geometry.coordinates[0], [pr.name, pr.street, pr.district, pr.city].filter(Boolean).slice(0, 3).join(', ')); }
+  } catch (e) { /* neither answered */ }
+  if (answered) return res.json({ found: false });
+  res.status(502).json({ error: 'Map search is not reachable right now' });
 });
 app.get('/api/geo/route', async (req, res) => {
   if (geoLimited(req.ip || 'unknown')) return res.status(429).json({ error: 'Too many requests. Please wait a minute' });
