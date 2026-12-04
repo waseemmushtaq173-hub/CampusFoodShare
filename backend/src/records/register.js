@@ -29,8 +29,11 @@ function donationRow(db, l) {
     postedFrom: l.source === 'public-form' ? 'Public website (no account)' : l.source === 'platform' ? 'Platform account' : 'Sample listing',
     donorName: l.donorName, donorPhone: l.donorPhone || '', donorAccountId: l.donorId && l.donorId !== 'guest' ? l.donorId : '',
     food: l.foodTitle, foodType: l.foodType, meals: l.quantityMeals, kg: l.weightKg,
+    notes: l.notes || '', useBefore: l.useBefore, foodSafetyConfirmed: l.safetyChecklistConfirmed ? 'Yes' : 'No',
     pickupAddress: (l.location && l.location.address) || '', pickupLat: l.location && l.location.lat, pickupLng: l.location && l.location.lng,
     sentTo: l.targetOrgName || '',
+    ashramPhone: l.targetOrgCustom ? l.targetOrgCustom.phone : '', ashramAddress: l.targetOrgCustom ? l.targetOrgCustom.address : '', ashramContact: l.targetOrgCustom ? l.targetOrgCustom.contactPerson : '',
+    driverPhone: (l.transport && l.transport.driverPhone) || '', plannedArrival: (l.transport && l.transport.eta) || '',
     transport: l.transport ? [l.transport.mode, l.transport.vehicleType, l.transport.vehicleNumber, l.transport.driverName].filter(Boolean).join(' · ') : '',
     status: l.status,
     claimedByNgo: c ? c.ngoName : '', volunteer: c ? c.volunteerName : '', volunteerPhone: c ? c.volunteerPhone || '' : '', volunteerAccountId: c ? c.userId || '' : '',
@@ -66,7 +69,7 @@ function updateRegister(file, db) {
   for (const q of [...(db.requests || [])].reverse()) {
     if (String(q.id).startsWith('req-seed')) continue;
     put('requests', 'REQ', q.id, {
-      id: q.id, createdAt: q.createdAt, name: q.name || '', phone: q.phone || '', people: q.people, lat: q.lat, lng: q.lng, status: q.status,
+      id: q.id, createdAt: q.createdAt, name: q.name || '', phone: q.phone || '', note: q.note || '', people: q.people, lat: q.lat, lng: q.lng, status: q.status,
       acceptedBy: q.acceptedBy ? q.acceptedBy.name : '', helpedBy: q.helpedBy || '',
     });
   }

@@ -20,7 +20,7 @@
 
   /* ── records ── */
   const TABS = {
-    donations: { label: '🍱 Donations', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['donorName', 'Donor'], ['donorPhone', 'Phone'], ['food', 'Food'], ['meals', 'Meals'], ['pickupAddress', 'Pickup'], ['sentTo', 'Sent to'], ['claimedByNgo', 'Claimed by'], ['volunteer', 'Volunteer'], ['status', 'Status'], ['postedFrom', 'Posted from']] },
+    donations: { label: '🍱 Donations', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['donorName', 'Donor'], ['donorPhone', 'Phone'], ['food', 'Food'], ['meals', 'Meals'], ['kg', 'Kg'], ['pickupAddress', 'Pickup'], ['sentTo', 'Sent to'], ['claimedByNgo', 'Claimed by'], ['volunteer', 'Volunteer'], ['status', 'Status'], ['postedFrom', 'Posted from']] },
     people: { label: '👥 People', cols: [['recordNo', 'No.'], ['name', 'Name'], ['role', 'Role'], ['email', 'Email'], ['phone', 'Phone'], ['organization', 'Organisation'], ['approval', 'Approval'], ['signedUpAt', 'Signed up', when], ['demoAccount', 'Account', (v) => (v ? 'Demo' : 'Real')]] },
     requests: { label: '🆘 Food requests', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['name', 'Name'], ['phone', 'Phone'], ['people', 'People'], ['status', 'Status'], ['acceptedBy', 'Accepted by'], ['helpedBy', 'Helped by']] },
     messages: { label: '✉️ Messages', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['name', 'Name'], ['email', 'Email'], ['message', 'Message']] },
@@ -30,7 +30,7 @@
     const t = TABS[tab];
     const q = query.toLowerCase();
     const rows = rec[tab].filter((r) => !q || Object.values(r).join(' ').toLowerCase().includes(q));
-    $id('recTable').innerHTML = `<table class="data-table"><thead><tr>${t.cols.map((c) => `<th>${c[1]}</th>`).join('')}${tab === 'donations' ? '<th>Certificate</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr>${t.cols.map(([k, , f]) => `<td>${esc(f ? f(r[k]) : r[k])}</td>`).join('')}${tab === 'donations' ? `<td><button class="btn btn-ghost btn-sm" data-cert="${esc(r.recordNo)}">🏅 Print</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${t.cols.length + 1}">Nothing here yet. New records appear by themselves.</td></tr>`}</tbody></table>`;
+    $id('recTable').innerHTML = `<table class="data-table"><thead><tr>${t.cols.map((c) => `<th>${c[1]}</th>`).join('')}${tab === 'donations' ? '<th>All details</th><th>Certificate</th>' : ''}</tr></thead><tbody>${rows.map((r) => `<tr>${t.cols.map(([k, , f]) => `<td>${esc(f ? f(r[k]) : r[k])}</td>`).join('')}${tab === 'donations' ? `<td><button class="btn btn-ghost btn-sm" data-detail="${esc(r.recordNo)}">👁 View</button></td><td><button class="btn btn-ghost btn-sm" data-cert="${esc(r.recordNo)}">🏅 Print</button></td>` : ''}</tr>`).join('') || `<tr><td colspan="${t.cols.length + 2}">Nothing here yet. New records appear by themselves.</td></tr>`}</tbody></table>`;
   }
   function drawRecords() {
     const count = (role) => rec.people.filter((p) => p.role === role).length;
@@ -48,7 +48,7 @@
     $id('recordsBody').innerHTML = `<div class="kpi-grid" id="recKpis"></div>
       <div class="panel"><div class="action-row" style="gap:8px;flex-wrap:wrap;margin-bottom:12px">${Object.entries(TABS).map(([k, t]) => `<button class="btn" data-tab="${k}">${t.label}</button>`).join('')}
         <input class="input" id="recSearch" placeholder="Search name, phone, record number" style="max-width:280px" value="${esc(query)}" /><button class="btn btn-secondary" id="recCsv">⬇️ Download for Excel</button></div>
-        <div class="table-scroll" id="recTable">Loading…</div>
+        <div id="recDetail"></div><div class="table-scroll" id="recTable">Loading…</div>
         <p class="muted" style="margin-top:10px">Stored permanently by the backend in backend/data/records.json. Contains personal details, so only the admin sees it.</p></div>`;
     $id('recSearch').addEventListener('input', (e) => { query = e.target.value; if (rec) drawTable(); });
     $id('recCsv').addEventListener('click', async () => {
@@ -59,6 +59,14 @@
     fetchRecords();
     clearInterval(recTimer);
     recTimer = setInterval(() => { if (currentRoute() === 'records') fetchRecords(); else clearInterval(recTimer); }, 8000);
+  }
+  const LABELS = { recordNo: 'Record number', id: 'Backend ID', createdAt: 'Posted at', postedFrom: 'Posted from', donorName: 'Donor', donorPhone: 'Donor phone', donorAccountId: 'Donor account', food: 'Food', foodType: 'Food type', meals: 'Meals', kg: 'Kg', notes: 'Notes', useBefore: 'Pickup deadline', foodSafetyConfirmed: 'Food safety confirmed', pickupAddress: 'Pickup address', pickupLat: 'Pickup latitude', pickupLng: 'Pickup longitude', sentTo: 'Sent to', ashramPhone: 'Ashram phone', ashramAddress: 'Ashram address', ashramContact: 'Ashram contact person', transport: 'Delivery by', driverPhone: 'Driver phone', plannedArrival: 'Expected arrival', status: 'Status', claimedByNgo: 'Claimed by', volunteer: 'Volunteer', volunteerPhone: 'Volunteer phone', volunteerAccountId: 'Volunteer account', claimedAt: 'Claimed at', collectedAt: 'Collected at', deliveryStatus: 'Delivery status', distanceKm: 'Distance (km)' };
+  function details(no) {
+    const d = rec && rec.donations.find((x) => x.recordNo === no);
+    if (!d) return;
+    const times = ['createdAt', 'useBefore', 'plannedArrival', 'claimedAt', 'collectedAt'];
+    $id('recDetail').innerHTML = `<div class="panel"><div class="panel-head"><h3>${esc(d.recordNo)} · ${esc(d.food)}</h3><button class="btn btn-ghost btn-sm" data-close-detail>Close</button></div><dl class="kv">${Object.entries(LABELS).map(([k, l]) => `<dt>${l}</dt><dd>${esc((times.includes(k) ? when(d[k]) : d[k]) || (d[k] === 0 ? 0 : '–'))}</dd>`).join('')}</dl></div>`;
+    $id('recDetail').scrollIntoView({ behavior: 'smooth', block: 'nearest' });
   }
   function certificate(no) {
     const d = rec && rec.donations.find((x) => x.recordNo === no);
@@ -149,9 +157,11 @@
   window.loadRoute = function patched(route) { if (pages[route]) { loadNotifications(false); return pages[route](); } return original(route); };
 
   document.addEventListener('click', async (e) => {
-    const t = e.target.closest('[data-tab],[data-cert],[data-sch-post],[data-sch-del],[data-wa],[data-mydata]');
+    const t = e.target.closest('[data-tab],[data-detail],[data-close-detail],[data-cert],[data-sch-post],[data-sch-del],[data-wa],[data-mydata]');
     if (!t) return;
     if (t.dataset.tab) { tab = t.dataset.tab; if (rec) drawRecords(); }
+    else if (t.dataset.detail) details(t.dataset.detail);
+    else if (t.dataset.closeDetail !== undefined) $id('recDetail').innerHTML = '';
     else if (t.dataset.cert) certificate(t.dataset.cert);
     else if (t.dataset.schPost) postSchedule(t.dataset.schPost);
     else if (t.dataset.schDel) { const r = await api(`/api/schedules/${encodeURIComponent(t.dataset.schDel)}`, { method: 'DELETE' }); showToast(r.ok ? 'Removed' : failed(r)); drawSchedules(); }

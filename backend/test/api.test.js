@@ -751,3 +751,14 @@ test('recurring surplus schedules belong to their donor', async () => {
   assert.equal((await call('GET', '/api/schedules', undefined, ngo)).status, 403);
   assert.equal((await call('DELETE', `/api/schedules/${made.data.schedule.id}`, undefined, donor)).status, 200);
 });
+
+test('every detail typed into the donation form is stored in the records', async () => {
+  const eta = new Date(Date.now() + 3600000).toISOString();
+  const useBefore = new Date(Date.now() + 2 * 3600000).toISOString();
+  const made = await call('POST', '/api/listings', listing({ foodTitle: 'All fields', weightKg: 12, notes: 'contains nuts', useBefore, donorPhone: '+91 90000 77777', targetOrgDetails: { name: 'Field Ashram', phone: '+91 80 5550 8888', address: '4th Cross', contactPerson: 'Meera', lat: 12.95, lng: 77.6 }, transport: { mode: 'vehicle', vehicleType: 'Van', vehicleNumber: 'KA 09 Q 1', driverName: 'Salim', driverPhone: '+91 90000 66666', eta } }), tok.donor);
+  assert.equal(made.status, 201);
+  const admin = await signin('admin@campusfoodshare.org', 'admin123', 'admin');
+  const r = (await call('GET', '/api/admin/records', undefined, admin)).data.donations.find((d) => d.id === made.data.listing.id);
+  const expected = { food: 'All fields', foodType: 'Veg', kg: 12, notes: 'contains nuts', useBefore, foodSafetyConfirmed: 'Yes', donorPhone: '+91 90000 77777', pickupAddress: 'Gate 1', sentTo: 'Field Ashram', ashramPhone: '+91 80 5550 8888', ashramAddress: '4th Cross', ashramContact: 'Meera', transport: 'vehicle · Van · KA 09 Q 1 · Salim', driverPhone: '+91 90000 66666', plannedArrival: eta, deliveryStatus: 'scheduled' };
+  for (const [k, v] of Object.entries(expected)) assert.equal(r[k], v, `${k} is stored`);
+});
