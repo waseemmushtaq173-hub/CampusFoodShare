@@ -157,3 +157,6 @@ Once a courier taps **Vehicle has left**, the delivery appears in **Food on the 
 - The admin sees it in the platform under **Records & Certificates** (search, download for Excel, print a donor certificate). It holds personal details, so only the admin account can read it and it is never committed to git.
 - Code: `backend/src/records/`. `npm run pull:deliveries` also copies the live site's records to `backend/data/records-live.json`.
 - On Render's free plan the server's files are reset on every restart or deploy; keeping records there permanently needs a paid persistent disk (set `DB_FILE_PATH` to it).
+
+### Before a demo
+Run `npm run demo:prepare` a few minutes before showing the project. It wakes the live site and adds clearly labelled sample activity (a claimed donation and a delivery on the way), then prints the links. Use `BASE_URL=http://localhost:3000` for your own computer.

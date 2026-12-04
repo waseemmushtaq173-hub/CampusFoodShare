@@ -4,6 +4,7 @@
   "description": "CampusFoodShare: Full-Stack Web Platform Connecting Surplus Food Donors with NGOs & Volunteers (SDG 2, 11, 12)",
   "main": "backend/server.js",
   "scripts": {
+    "demo:prepare": "node scripts/prepare-demo.js",
     "pull:deliveries": "node scripts/pull-deliveries.js",
     "sample:delivery": "node scripts/sample-delivery.js",
     "start": "node backend/server.js",
