@@ -160,3 +160,8 @@ Once a courier taps **Vehicle has left**, the delivery appears in **Food on the 
 
 ### Before a demo
 Run `npm run demo:prepare` a few minutes before showing the project. It wakes the live site and adds clearly labelled sample activity (a claimed donation and a delivery on the way), then prints the links. Use `BASE_URL=http://localhost:3000` for your own computer.
+
+### Seeing the live site's data in VS Code
+The live site on Render stores its data on Render's server, which is a different computer from yours, so those files are not in your VS Code folder. Two ways to bring them over:
+- `npm run start:mirror` starts the project on your PC **and** copies the live data into `backend/data/live-records.json` and `live-deliveries.json` every 15 seconds. Donations made on the website appear in VS Code within seconds.
+- `npm run pull:deliveries` copies it once.

@@ -7,3 +7,4 @@ backend/data/deliveries.json
 .devconfig/
 backend/data/records.json
 backend/data/records-live.json
+backend/data/live-*.json

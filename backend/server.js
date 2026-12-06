@@ -9,7 +9,7 @@ const { analyzeFoodFreshness } = require('./src/utils/aiFoodDetector');
 const { hashPassword, verifyPassword, hashAllPasswords, publicUser } = require('./src/utils/auth');
 const { USER_ROLES, SIGNUP_ROLES, LISTING_STATUS, FOOD_TYPES, FOOD_SAFETY_CHECKLIST, validateListingPayload } = require('./src/models/schemas');
 const { match: matchOrgs, describe: describeOrg, validateOrganization, KG_PER_MEAL, ORG_TYPES } = require('./src/utils/matcher');
-const { readDb, writeDb, sweepExpiredListings, addNotification } = require('./src/storage/db');
+const { readDb, writeDb, sweepExpiredListings, addNotification, DB_FILE_PATH } = require('./src/storage/db');
 const { generateSeedData } = require('./src/seed/seedFaker');
 
 const app = express();
@@ -125,6 +125,7 @@ app.use('/api', (req, res, next) => {
 const { resolveTarget, cleanTransport, farDeliveryError, deliveryFields, notifyTarget } = require('./src/tracking/delivery');
 const registerTrackingRoutes = require('./src/tracking/routes');
 const registerRecordRoutes = require('./src/records/routes');
+const { startMirror } = require('./src/records/mirror');
 const { isRealUserId } = require('./src/records/register');
 const visibleNotifications = (db, user) => (db.notifications || []).filter((n) => !n.audience || (user && (user.role === USER_ROLES.ADMIN || n.audience.includes(user.id))));
 
@@ -1044,6 +1045,8 @@ app.use((err, req, res, next) => {
 
 if (require.main === module) {
   app.listen(PORT, () => console.log(`CampusFoodShare running on http://localhost:${PORT}`));
+  const mirror = process.argv.find((a) => a.startsWith('--mirror'));
+  if (mirror) startMirror(require('path').dirname(DB_FILE_PATH), mirror);
 }
 
 module.exports = app;
