@@ -165,3 +165,8 @@ Run `npm run demo:prepare` a few minutes before showing the project. It wakes th
 The live site on Render stores its data on Render's server, which is a different computer from yours, so those files are not in your VS Code folder. Two ways to bring them over:
 - `npm run start:mirror` starts the project on your PC **and** copies the live data into `backend/data/live-records.json` and `live-deliveries.json` every 15 seconds. Donations made on the website appear in VS Code within seconds.
 - `npm run pull:deliveries` copies it once.
+
+### Why donations disappear on Render's free plan, and the fix
+Render's free server sleeps after about 15 minutes without visitors, and its files are wiped each time it wakes up, restarts or redeploys. Two protections are built in:
+1. **Stays awake in the daytime.** On Render the backend pings itself every 10 minutes between 08:00 and 22:00 India time (`KEEP_AWAKE_HOURS`, or `KEEP_AWAKE=off`). That uses about 420 of the free 750 instance hours a month for this service.
+2. **Saves to an outside database.** Create a free Redis database at upstash.com, copy its *REST URL* and *REST token*, and add them in Render under *Environment* as `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, then redeploy. From then on every save is copied there and loaded again at start-up, so donations, sign-ups and records survive sleeps, restarts and deploys. Code: `backend/src/storage/remote.js`, `backend/boot.js`.

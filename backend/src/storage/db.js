@@ -2,6 +2,7 @@ const fs = require('fs');
 const path = require('path');
 const { LISTING_STATUS } = require('../models/schemas');
 const { updateRegister } = require('../records/register');
+const remote = require('./remote');
 const DB_FILE_PATH = process.env.DB_FILE_PATH
   ? path.resolve(process.env.DB_FILE_PATH)
   : path.join(__dirname, '../../data/db.json');
@@ -60,6 +61,7 @@ function writeDb(data) {
   fs.writeFileSync(DB_FILE_PATH, JSON.stringify(data, null, 2), 'utf-8');
   exportDeliveries(data);
   keepRecords(data);
+  remote.schedulePush({ db: DB_FILE_PATH, records: RECORDS_PATH });
 }
 
 function addNotification(db, { type, title, message, channel = 'In-App + SMS/Telegram Alert', audience }) {

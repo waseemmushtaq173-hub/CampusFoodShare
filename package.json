@@ -8,8 +8,8 @@
     "demo:prepare": "node scripts/prepare-demo.js",
     "pull:deliveries": "node scripts/pull-deliveries.js",
     "sample:delivery": "node scripts/sample-delivery.js",
-    "start": "node backend/server.js",
-    "dev": "node --watch backend/server.js",
+    "start": "node backend/boot.js",
+    "dev": "node --watch backend/boot.js",
     "seed": "node backend/src/seed/seedFaker.js",
     "test": "node --test \"backend/test/**/*.test.js\""
   },

@@ -1043,10 +1043,12 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: 'Something went wrong on the server' });
 });
 
-if (require.main === module) {
+function start() {
   app.listen(PORT, () => console.log(`CampusFoodShare running on http://localhost:${PORT}`));
   const mirror = process.argv.find((a) => a.startsWith('--mirror'));
   if (mirror) startMirror(require('path').dirname(DB_FILE_PATH), mirror);
 }
+app.start = start;
+if (require.main === module) start();
 
 module.exports = app;
