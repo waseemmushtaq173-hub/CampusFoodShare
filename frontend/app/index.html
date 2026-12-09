@@ -361,9 +361,13 @@
           <button type="button" class="num-btn active" data-people="1">1</button><button type="button" class="num-btn" data-people="2">2</button><button type="button" class="num-btn" data-people="3">3</button>
           <button type="button" class="num-btn" data-people="4">4</button><button type="button" class="num-btn" data-people="5">5</button><button type="button" class="num-btn" data-people="10">10+</button>
         </div>
+        <label for="reqName">Your name (optional)</label>
+        <input id="reqName" class="input big" autocomplete="name" placeholder="Name or family name" />
         <label for="reqPhone" data-i18n="phoneOpt">Your phone number (optional)</label>
         <input id="reqPhone" class="input big" inputmode="tel" autocomplete="tel" placeholder="+91" />
-        <p class="muted" style="margin-top:8px" data-i18n="reqPrivacy">Your location and number are shared only with NGOs and volunteers who can help.</p>
+        <label for="reqNote">Anything the helper should know (optional)</label>
+        <textarea id="reqNote" class="input big" rows="2" maxlength="140" placeholder="For example: children, elderly person, or access instructions"></textarea>
+        <p class="muted" style="margin-top:8px" data-i18n="reqPrivacy">Your name, contact, note and location are shared only with NGOs and volunteers who can help.</p>
         <button id="reqSend" class="big-cta cta-green" type="button"><b data-i18n="sendReq">Send request</b></button>
       </div>
     </div>

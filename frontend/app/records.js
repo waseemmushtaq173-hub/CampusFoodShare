@@ -20,9 +20,9 @@
 
   /* ── records ── */
   const TABS = {
-    donations: { label: '🍱 Donations', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['donorName', 'Donor'], ['donorPhone', 'Phone'], ['food', 'Food'], ['meals', 'Meals'], ['kg', 'Kg'], ['pickupAddress', 'Pickup'], ['sentTo', 'Sent to'], ['claimedByNgo', 'Claimed by'], ['volunteer', 'Volunteer'], ['status', 'Status'], ['postedFrom', 'Posted from']] },
+    donations: { label: '🍱 Donations', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['donorName', 'Donor'], ['donorPhone', 'Phone'], ['food', 'Food'], ['meals', 'Meals'], ['kg', 'Kg'], ['pickupAddress', 'Pickup'], ['sentTo', 'Intended recipient'], ['claimedByNgo', 'Received by'], ['volunteer', 'Collector'], ['collectedAt', 'Collected', when], ['status', 'Status'], ['postedFrom', 'Posted from']] },
     people: { label: '👥 People', cols: [['recordNo', 'No.'], ['name', 'Name'], ['role', 'Role'], ['email', 'Email'], ['phone', 'Phone'], ['organization', 'Organisation'], ['approval', 'Approval'], ['signedUpAt', 'Signed up', when], ['demoAccount', 'Account', (v) => (v ? 'Demo' : 'Real')]] },
-    requests: { label: '🆘 Food requests', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['name', 'Name'], ['phone', 'Phone'], ['people', 'People'], ['status', 'Status'], ['acceptedBy', 'Accepted by'], ['helpedBy', 'Helped by']] },
+    requests: { label: '🆘 Food requests', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['name', 'Name'], ['phone', 'Phone'], ['people', 'People'], ['note', 'Note'], ['status', 'Status'], ['acceptedBy', 'Accepted by'], ['helpedBy', 'Helped by']] },
     messages: { label: '✉️ Messages', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['name', 'Name'], ['email', 'Email'], ['message', 'Message']] },
   };
   let rec = null, tab = 'donations', query = '', recTimer = null;

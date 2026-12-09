@@ -193,11 +193,11 @@ function openReq() {
   $('reqModal').classList.add('active');
 }
 async function sendReq() {
-  const r = await api('/api/requests', { method: 'POST', body: { people: reqPeople, phone: $('reqPhone').value, lat: ngoLocation.lat, lng: ngoLocation.lng } });
+  const r = await api('/api/requests', { method: 'POST', body: { people: reqPeople, name: $('reqName').value, phone: $('reqPhone').value, note: $('reqNote').value, lat: ngoLocation.lat, lng: ngoLocation.lng } });
   if (!r.ok) return showToast(r.data.error || 'Could not send. Please try again.');
   try { localStorage.setItem('cf_req', r.data.id); } catch (err) { /* ignore */ }
   updateAuthUI();
-  $('reqModal').classList.remove('active'); $('reqPhone').value = '';
+  $('reqModal').classList.remove('active'); $('reqName').value = ''; $('reqPhone').value = ''; $('reqNote').value = '';
   showToast(t('tr1'));
   speak(`${t('tr1')}. ${t('tr1d')}`);
   go('track');
