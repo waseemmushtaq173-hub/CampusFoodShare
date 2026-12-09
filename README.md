@@ -170,3 +170,6 @@ The live site on Render stores its data on Render's server, which is a different
 Render's free server sleeps after about 15 minutes without visitors, and its files are wiped each time it wakes up, restarts or redeploys. Two protections are built in:
 1. **Stays awake in the daytime.** On Render the backend pings itself every 10 minutes between 08:00 and 22:00 India time (`KEEP_AWAKE_HOURS`, or `KEEP_AWAKE=off`). That uses about 420 of the free 750 instance hours a month for this service.
 2. **Saves to an outside database.** Create a free Redis database at upstash.com, copy its *REST URL* and *REST token*, and add them in Render under *Environment* as `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN`, then redeploy. From then on every save is copied there and loaded again at start-up, so donations, sign-ups and records survive sleeps, restarts and deploys. Code: `backend/src/storage/remote.js`, `backend/boot.js`.
+
+### Checking everything at once
+`npm run check:live` tests the live site: pages, API, all four sign-ins, map helpers, record privacy and whether data is protected. `npm run check:live -- --write` also pushes one donation through donate, claim, stored record and clean-up. The backend console (`/system.html`) shows a green "Data is protected" box once the outside database is connected.

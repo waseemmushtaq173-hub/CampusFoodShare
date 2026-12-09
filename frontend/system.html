@@ -11,6 +11,7 @@
     *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'DM Sans',sans-serif;line-height:1.55}a{color:var(--green);font-weight:700;text-decoration:none}
     header{background:#fff;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:5}.bar{max-width:1180px;margin:auto;padding:14px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
     .brand{font:800 18px Manrope;letter-spacing:-.5px}.brand b{color:var(--green)}.pill{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:700;padding:6px 12px;border-radius:99px;background:var(--mint);color:var(--green)}.pill i{width:8px;height:8px;border-radius:50%;background:var(--green);animation:pulse 2s infinite}.pill.off{background:#fdecea;color:var(--red)}.pill.off i{background:var(--red);animation:none}
+    .storage{border-radius:12px;padding:12px 16px;font-size:13px;margin-bottom:14px;border:1px solid}.storage b{margin-right:6px}.storage.ok{background:#e7f5ea;border-color:#bfdcc6;color:#1d5a3a}.storage.warn{background:#fff4e0;border-color:#f0d9a8;color:#7a5410}
     @keyframes pulse{70%{box-shadow:0 0 0 7px transparent}0%{box-shadow:0 0 0 0 #287b5066}}
     main{max-width:1180px;margin:auto;padding:30px 24px 70px}h1{font:800 32px Manrope;letter-spacing:-1.2px;margin:6px 0 8px}h2{font:700 19px Manrope;margin:0 0 4px}.lead{color:var(--muted);max-width:760px;margin:0 0 6px;font-size:14px}.sub{color:var(--muted);font-size:12.5px;margin:0 0 16px}
     section{margin-top:38px}.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:22px}
@@ -58,7 +59,7 @@
       </div>
     </section>
 
-    <section><h2>Live status</h2><p class="sub">Refreshes every few seconds from <code>GET /api/system/status</code></p><div class="stats" id="stats"></div></section>
+    <section><div id="storage" class="storage warn">Checking where data is saved…</div><h2>Live status</h2><p class="sub">Refreshes every few seconds from <code>GET /api/system/status</code></p><div class="stats" id="stats"></div></section>
 
     <section class="card">
       <h2>Try the matching engine</h2>
@@ -84,7 +85,7 @@
         <li><b>6. Verified handover</b>Volunteer enters the PIN, food is marked collected and counted in the impact numbers.</li>
       </ol></section>
 
-    <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2>🚚 Delivery tracking records</h2><p class="sub" style="margin:0">Stored by the backend for every donor-to-receiver delivery: where from, where to, distance, status and the recorded path. Refreshes by itself.</p></div><a href="/api/system/deliveries" target="_blank" rel="noopener">Raw JSON ↗</a></div>
+    <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2>🚚 Delivery tracking records</h2><p class="sub" style="margin:0">Stored by the backend for every donor-to-receiver delivery: where from, where to, distance, status and the recorded path. Refreshes by itself.</p></div><a id="rawDeliveries" href="/api/system/deliveries" target="_blank" rel="noopener">Raw JSON ↗</a></div>
       <div class="scroll" style="margin-top:12px"><table><thead><tr><th>Food</th><th>Donor → Receiver</th><th>From (lat, lng)</th><th>To (lat, lng)</th><th>km</th><th>Status</th><th>Path points</th><th>Last seen</th><th></th></tr></thead><tbody id="deliveries"></tbody></table></div><p class="sub" id="deliveries-empty" style="margin:10px 0 0" hidden>No deliveries yet. Post food to a specific ashram with a vehicle and it appears here.</p></section>
 
     <section class="card"><div style="display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center"><div><h2>Live request log</h2><p class="sub" style="margin:0">Every API call the backend handles (method, route, status, time). Click a sample call, then watch it appear.</p></div>
@@ -98,7 +99,9 @@
   <script>
     const $ = (s) => document.querySelector(s);
     const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-    const get = async (u) => { const r = await fetch((window.CFS_API || '').replace(/\/+$/, '') + u); return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }; };
+    const API = (window.CFS_API || '').replace(/\/+$/, '');
+    $('#rawDeliveries').href = API + '/api/system/deliveries';
+    const get = async (u) => { const r = await fetch(API + u); return { ok: r.ok, status: r.status, data: await r.json().catch(() => ({})) }; };
     let routes = [];
     const dur = (s) => (s < 90 ? `${s}s` : s < 5400 ? `${Math.round(s / 60)} min` : `${(s / 3600).toFixed(1)} h`);
 
@@ -107,7 +110,9 @@
       const pill = $('#live');
       if (!r.ok) { pill.classList.add('off'); $('#live-text').textContent = 'Backend offline'; return; }
       pill.classList.remove('off'); $('#live-text').textContent = `Backend running · up ${dur(r.data.uptimeSeconds)}`;
-      const c = r.data.counts, s = r.data.listingsByStatus;
+      const c = r.data.counts, s = r.data.listingsByStatus, p = r.data.persistence || {};
+      $('#storage').className = `storage ${p.safe ? 'ok' : 'warn'}`;
+      $('#storage').innerHTML = p.mode === 'outside-database' ? `<b>${p.safe ? '✓ Data is protected' : '! Saving to the outside database is failing'}</b> Every save is copied to an outside database, so donations survive restarts${p.lastSaved ? ` (last copied ${new Date(p.lastSaved).toLocaleTimeString()})` : ''}.${p.lastError ? ` Error: ${esc(p.lastError)}` : ''}` : `<b>! Data is saved on this server only</b> ${esc(p.note || '')} Add a free outside database to keep it (see the README).`;
       $('#stats').innerHTML = [[c.users, 'Users'], [c.organizations, 'Ashrams / NGOs'], [c.listings, 'Food listings'], [s.posted || 0, 'Open now'], [s.collected || 0, 'Collected'], [c.requests, 'Help requests'], [c.messages, 'Messages'], [r.data.routes.length, 'API endpoints']].map(([n, l]) => `<div class="stat"><b>${n}</b><span>${l}</span></div>`).join('');
       $('#db-boxes').innerHTML = [['users', c.users], ['organizations', c.organizations], ['listings', c.listings], ['requests', c.requests], ['messages', c.messages]].map(([k, n]) => `<div class="box"><b>${k}</b><small>${n} records</small></div>`).join('') + `<div class="box"><small>${esc(r.data.storage)} · Node ${esc(r.data.node)} · v${esc(r.data.version)}</small></div>`;
       routes = r.data.routes; drawRoutes();

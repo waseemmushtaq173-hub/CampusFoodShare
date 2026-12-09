@@ -33,12 +33,15 @@ async function restore(files) {
       restored += 1;
     } catch (e) { console.error(`Could not restore ${name} from the remote store: ${e.message}`); }
   }
+  state.restored = restored > 0;
   console.log(restored ? `Restored ${restored} saved data file(s) from the remote store.` : 'Remote store is connected and empty: starting fresh.');
   return restored > 0;
 }
 
 let timer = null, watched = null;
 const sent = {};
+const state = { lastSaved: null, lastError: null, restored: false };
+const status = () => ({ enabled: enabled(), ...state });
 async function push() {
   for (const [name, file] of Object.entries(watched || {})) {
     try {
@@ -46,7 +49,8 @@ async function push() {
       if (text === sent[name]) continue;
       await call(`/set/${KEYS[name]}`, text);
       sent[name] = text;
-    } catch (e) { console.error(`Could not save ${name} to the remote store: ${e.message}`); }
+      state.lastSaved = new Date().toISOString(); state.lastError = null;
+    } catch (e) { state.lastError = e.message; console.error(`Could not save ${name} to the remote store: ${e.message}`); }
   }
 }
 /** Called after every save: sends the files shortly afterwards (one request even if many saves happen together). */
@@ -59,4 +63,4 @@ function schedulePush(files) {
 /** Sends anything still waiting, for example when the server is told to stop. */
 async function flush() { clearTimeout(timer); if (enabled()) await push(); }
 
-module.exports = { enabled, restore, schedulePush, flush };
+module.exports = { enabled, restore, schedulePush, flush, status };

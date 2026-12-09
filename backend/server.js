@@ -907,7 +907,9 @@ app.get('/api/system/status', (req, res) => {
     }
   });
   res.json({
-    name: 'CampusFoodShare API', version: require('../package.json').version, node: process.version, storage: 'JSON file database', time: new Date().toISOString(),
+    name: 'CampusFoodShare API', version: require('../package.json').version, node: process.version, storage: 'JSON file database',
+    persistence: (() => { const r = require('./src/storage/remote').status(); return r.enabled ? { mode: 'outside-database', safe: !r.lastError, lastSaved: r.lastSaved, lastError: r.lastError, restoredAtStart: r.restored } : { mode: 'server-disk', safe: false, note: 'Saved on this server only. A free Render server loses it when it sleeps, restarts or redeploys.' }; })(),
+    time: new Date().toISOString(),
     uptimeSeconds: Math.round((Date.now() - bootTime) / 1000),
     counts: { users: (db.users || []).length, organizations: (db.organizations || []).length, listings: (db.listings || []).length, requests: (db.requests || []).length, messages: (db.messages || []).length },
     listingsByStatus: byStatus, routes,

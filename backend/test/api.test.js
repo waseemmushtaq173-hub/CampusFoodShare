@@ -219,7 +219,7 @@ test('people in need can ask for food; only NGOs, volunteers and admins can see 
 });
 
 test('request lifecycle: received, accepted by a named helper, helped, plus cancel and directory', async () => {
-  const made = await call('POST', '/api/requests', { people: 2, lat: 12.97, lng: 77.59 });
+  const made = await call('POST', '/api/requests', { people: 2, name: 'Anita Family', phone: '+91 90000 11111', note: 'Please call at the gate', lat: 12.97, lng: 77.59 });
   assert.equal(made.status, 201);
   const id = made.data.id;
   const view = async () => (await call('GET', `/api/requests/${id}`)).data.request;
@@ -232,6 +232,11 @@ test('request lifecycle: received, accepted by a named helper, helped, plus canc
   assert.ok(accepted.acceptedBy && accepted.acceptedBy.name, 'the person can see who is coming');
   assert.equal((await call('POST', `/api/requests/${id}/help`, {}, tok.vol)).status, 200);
   assert.equal((await view()).status, 'helped');
+  const requestRecord = (await call('GET', '/api/admin/records', undefined, tok.admin)).data.requests.find((r) => r.id === id);
+  assert.deepEqual(
+    { name: requestRecord.name, phone: requestRecord.phone, note: requestRecord.note, status: requestRecord.status, helpedBy: requestRecord.helpedBy },
+    { name: 'Anita Family', phone: '+91 90000 11111', note: 'Please call at the gate', status: 'helped', helpedBy: 'Harsha S' },
+  );
   assert.equal((await call('POST', `/api/requests/${id}/cancel`, {})).status, 409);
   const another = (await call('POST', '/api/requests', { people: 1, lat: 12.97, lng: 77.59 })).data.id;
   assert.equal((await call('POST', `/api/requests/${another}/cancel`, {})).status, 200);
@@ -761,4 +766,11 @@ test('every detail typed into the donation form is stored in the records', async
   const r = (await call('GET', '/api/admin/records', undefined, admin)).data.donations.find((d) => d.id === made.data.listing.id);
   const expected = { food: 'All fields', foodType: 'Veg', kg: 12, notes: 'contains nuts', useBefore, foodSafetyConfirmed: 'Yes', donorPhone: '+91 90000 77777', pickupAddress: 'Gate 1', sentTo: 'Field Ashram', ashramPhone: '+91 80 5550 8888', ashramAddress: '4th Cross', ashramContact: 'Meera', transport: 'vehicle · Van · KA 09 Q 1 · Salim', driverPhone: '+91 90000 66666', plannedArrival: eta, deliveryStatus: 'scheduled' };
   for (const [k, v] of Object.entries(expected)) assert.equal(r[k], v, `${k} is stored`);
+});
+
+test('the status page says whether data is protected from restarts', async () => {
+  const s = (await call('GET', '/api/system/status')).data;
+  assert.equal(s.persistence.mode, 'server-disk');
+  assert.equal(s.persistence.safe, false);
+  assert.match(s.persistence.note, /restarts|sleeps/);
 });
