@@ -15,7 +15,12 @@ const enabled = () => !!(BASE && TOKEN);
 
 async function call(route, body) {
   const res = await fetch(BASE + route, { method: body === undefined ? 'GET' : 'POST', headers: { Authorization: `Bearer ${TOKEN}` }, body, signal: AbortSignal.timeout(20000) });
-  if (!res.ok) throw new Error(`remote store answered ${res.status}`);
+  if (!res.ok) {
+    // say why, using only the store's short error code: never the token, never any saved data
+    const body = (await res.text().catch(() => '')).split(TOKEN).join('***');
+    const why = (body.match(/(NOPERM|WRONGPASS|Unauthorized|max [a-z ]*limit)[A-Za-z ']{0,70}/i) || [])[0];
+    throw new Error(`remote store answered ${res.status}${why ? ` (${why.trim()})` : ''}`);
+  }
   return res.json();
 }
 
