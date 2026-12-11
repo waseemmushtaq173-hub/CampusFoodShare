@@ -142,37 +142,101 @@ async function loadStart() {
 /* ── Find food (no sign-in needed) ── */
 const DIET_DOT = { Veg: '#22a45d', 'Non-Veg': '#d0342c', Vegan: '#0f9d8a', Bakery: '#d98a1e' };
 const walkMins = (km) => Math.max(1, Math.round((km / 5) * 60));
+const FOOD_ICON = { Veg: 'utensils', 'Non-Veg': 'flame', Vegan: 'leaf', Bakery: 'box' };
+const NEED_TXT = {
+  en: { walk: 'min walk', ride: 'min by vehicle', maps: 'Open in Google Maps', you: 'You are here', finding: 'Finding the road…', away: 'km by road', copied: 'Phone number copied' },
+  hi: { walk: 'मिनट पैदल', ride: 'मिनट गाड़ी से', maps: 'Google Maps में खोलें', you: 'आप यहाँ हैं', finding: 'रास्ता खोज रहे हैं…', away: 'किमी सड़क से', copied: 'नंबर कॉपी हो गया' },
+  kn: { walk: 'ನಿಮಿಷ ನಡಿಗೆ', ride: 'ನಿಮಿಷ ವಾಹನದಲ್ಲಿ', maps: 'Google Maps ನಲ್ಲಿ ತೆರೆಯಿರಿ', you: 'ನೀವು ಇಲ್ಲಿದ್ದೀರಿ', finding: 'ದಾರಿ ಹುಡುಕುತ್ತಿದೆ…', away: 'ಕಿಮೀ ರಸ್ತೆಯಲ್ಲಿ', copied: 'ಸಂಖ್ಯೆ ನಕಲಾಗಿದೆ' },
+};
+const nt = (k) => (NEED_TXT[lang] || NEED_TXT.en)[k];
+// walking is only a sensible suggestion for short distances
+const travel = (km) => (km <= 2.5 ? `${walkMins(km)} ${nt('walk')}` : `${Math.max(1, Math.round((km * 1.3 / 22) * 60))} ${nt('ride')}`);
+const gmaps = (l) => `https://www.google.com/maps/dir/?api=1&destination=${l.location.lat},${l.location.lng}&origin=${ngoLocation.lat},${ngoLocation.lng}&travelmode=${l.distanceKm <= 2.5 ? 'walking' : 'driving'}`;
+
+let needMap = null, needPins = null, needLine = null, needItems = [], needPicked = '', needFitted = '';
+function drawNeedMap() {
+  const el = $('needMap');
+  if (!el || !window.L) return;
+  el.hidden = !needItems.length;
+  if (!needItems.length) return;
+  if (!needMap) {
+    needMap = L.map(el, { scrollWheelZoom: false });
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', { maxZoom: 19, maxNativeZoom: 16, attribution: 'Tiles &copy; Esri' }).addTo(needMap);
+    needPins = L.layerGroup().addTo(needMap);
+  }
+  needMap.invalidateSize();
+  needPins.clearLayers();
+  const me = [ngoLocation.lat, ngoLocation.lng];
+  L.marker(me, { icon: L.divIcon({ className: '', html: '<div class="pin-me"></div>', iconSize: [22, 22], iconAnchor: [11, 11] }) }).bindTooltip(nt('you')).addTo(needPins);
+  needItems.forEach((l, i) => {
+    L.marker([l.location.lat, l.location.lng], { icon: L.divIcon({ className: '', html: `<div class="pin-food ${l.id === needPicked ? 'on' : ''}"><b>${i + 1}</b></div>`, iconSize: [34, 42], iconAnchor: [17, 40] }) })
+      .bindTooltip(esc(l.foodTitle)).on('click', () => showRoute(l.id)).addTo(needPins);
+  });
+  // only move the map when the set of food places changes, so it does not jump while someone is looking
+  const key = needItems.map((l) => l.id).join();
+  if (key !== needFitted) { needFitted = key; needMap.fitBounds([me, ...needItems.map((l) => [l.location.lat, l.location.lng])], { padding: [40, 40], maxZoom: 15 }); }
+}
+async function showRoute(id) {
+  const l = needItems.find((x) => x.id === id);
+  if (!l || !needMap) return;
+  needPicked = id;
+  document.querySelectorAll('.food-card').forEach((c) => c.classList.toggle('on', c.dataset.id === id));
+  drawNeedMap();
+  const bar = $('needRoute');
+  bar.hidden = false;
+  bar.innerHTML = `<span>${esc(nt('finding'))}</span>`;
+  $('needMap').scrollIntoView({ behavior: 'smooth', block: 'center' });
+  const r = await api(`/api/geo/route?from=${ngoLocation.lat},${ngoLocation.lng}&to=${l.location.lat},${l.location.lng}`);
+  if (needPicked !== id) return;
+  const coords = r.ok ? r.data.coords : [[ngoLocation.lat, ngoLocation.lng], [l.location.lat, l.location.lng]];
+  if (needLine) needMap.removeLayer(needLine);
+  needLine = L.polyline(coords, { color: '#1c7a51', weight: 6, opacity: .9, dashArray: r.ok && r.data.real ? null : '8 10' }).addTo(needMap);
+  needMap.fitBounds(needLine.getBounds(), { padding: [50, 50] });
+  const km = r.ok ? r.data.km : l.distanceKm;
+  bar.innerHTML = `<div><strong>${esc(l.foodTitle)}</strong><span>${esc(l.location.address)} · ${esc(km)} ${esc(nt('away'))} · ${esc(travel(l.distanceKm))}</span></div><a class="big-btn go" target="_blank" rel="noopener" href="${gmaps(l)}">${ic('navigation')}${esc(nt('maps'))}</a>`;
+}
+document.addEventListener('click', (e) => {
+  const go2 = e.target.closest('[data-road]');
+  if (go2) return showRoute(go2.dataset.road);
+  const call = e.target.closest('[data-copy-phone]');
+  // a laptop cannot place a call, so copy the number there; phones dial as normal
+  if (call && !matchMedia('(pointer: coarse)').matches && navigator.clipboard) {
+    e.preventDefault();
+    navigator.clipboard.writeText(call.dataset.copyPhone).then(() => showToast(`${nt('copied')}: ${call.dataset.copyPhone}`), () => showToast(call.dataset.copyPhone));
+  }
+});
 
 async function loadNeed() {
   const note = $('needLoc');
   if (gpsBlocked) {
     note.className = 'big-note bad';
-    note.innerHTML = `${ic('pin')}<span>${esc(t('allowLoc'))}</span><button class="big-btn" data-loc="1" style="margin-left:auto;min-height:36px">${esc(t('seeThem') === '' ? 'Allow' : 'Allow')}</button>`;
+    note.innerHTML = `${ic('pin')}<span>${esc(t('allowLoc'))}</span><button class="big-btn" data-loc="1" style="margin-left:auto;min-height:36px">Allow</button>`;
   } else {
-    note.className = `big-note ${watchId !== null && gpsAcc ? 'good' : 'wait'}`;
+    note.className = `loc-chip ${watchId !== null && gpsAcc ? 'good' : ''}`;
     note.innerHTML = `${ic('pin')}<span>${esc(t('usingLoc'))}${gpsAcc ? ` (±${Math.round(gpsAcc)} m)` : ''}</span>`;
   }
   const [r, dir] = await Promise.all([api(`/api/listings?status=posted&${locQuery()}`), api('/api/directory')]);
   if (r.ok) {
-    const list = r.data.listings.sort((x, y) => x.distanceKm - y.distanceKm).slice(0, 10);
-    $('needList').innerHTML = list.map((l) => {
-      const mins = walkMins(l.distanceKm);
-      const nav = `https://www.google.com/maps/dir/?api=1&destination=${l.location.lat},${l.location.lng}&travelmode=walking&origin=${ngoLocation.lat},${ngoLocation.lng}`;
+    needItems = r.data.listings.sort((x, y) => x.distanceKm - y.distanceKm).slice(0, 10);
+    $('needList').innerHTML = needItems.map((l, i) => {
       const phone = String(l.donorPhone || '').replace(/[^\d+]/g, '');
-      const say = `${l.foodTitle}. ${l.quantityMeals} ${t('meals')}. ${l.distanceKm} ${t('km')}. ${mins} ${t('min')}.`;
-      return `<div class="need-card">
-        <div class="need-emo">${ic('utensils')}<i style="background:${DIET_DOT[l.foodType] || DIET_DOT.Veg}" title="${esc(l.foodType)}"></i></div>
-        <div class="need-main"><h3>${esc(l.foodTitle)}</h3><div class="need-sub">${esc(l.donorName)} · ${esc(l.location.address)}</div>
-          <div class="need-meta"><span class="pill">${ic('users')}${esc(l.quantityMeals)} ${esc(t('meals'))}</span><span class="pill">${ic('pin')}${esc(l.distanceKm)} ${esc(t('km'))} · ${mins} ${esc(t('min'))}</span><span class="pill timer" data-exp2="${esc(l.useBefore)}"></span></div></div>
-        <div class="need-actions"><a class="big-btn go" target="_blank" rel="noopener" href="${nav}">${ic('navigation')}${esc(t('takeMe'))}</a>${phone ? `<a class="big-btn call" href="tel:${esc(phone)}">${ic('phone')}${esc(t('call'))}</a>` : ''}<span class="big-btn say speak" role="button" tabindex="0" data-speak-text="${esc(say)}" title="Listen">${ic('volume')}</span></div>
-      </div>`;
+      const say = `${l.foodTitle}. ${l.quantityMeals} ${t('meals')}. ${l.distanceKm} ${t('km')}. ${travel(l.distanceKm)}.`;
+      const kind = DIET_DOT[l.foodType] ? l.foodType : 'Veg';
+      return `<article class="food-card ${l.id === needPicked ? 'on' : ''}" data-id="${esc(l.id)}">
+        <div class="food-top" style="--kind:${DIET_DOT[kind]}"><span class="food-num">${i + 1}</span><span class="food-ico">${ic(FOOD_ICON[kind])}</span><span class="food-kind">${esc(kind)}</span><span class="pill timer" data-exp2="${esc(l.useBefore)}"></span></div>
+        <div class="food-body"><h3>${esc(l.foodTitle)}</h3><p>${esc(l.donorName)} · ${esc(l.location.address)}</p>
+          <div class="food-facts"><div><b>${esc(l.quantityMeals)}</b><span>${esc(t('meals'))}</span></div><div><b>${esc(l.distanceKm)} ${esc(t('km'))}</b><span>${esc(travel(l.distanceKm))}</span></div></div></div>
+        <div class="food-actions"><button type="button" class="big-btn go" data-road="${esc(l.id)}">${ic('navigation')}${esc(t('takeMe'))}</button>${phone ? `<a class="big-btn call" href="tel:${esc(phone)}" data-copy-phone="${esc(phone)}" title="${esc(phone)}">${ic('phone')}${esc(t('call'))}</a>` : ''}<span class="big-btn say speak" role="button" tabindex="0" data-speak-text="${esc(say)}" title="Listen">${ic('volume')}</span></div>
+      </article>`;
     }).join('') || `<div class="big-note wait">${esc(t('noFoodNear'))}</div>`;
+    if (!needItems.some((l) => l.id === needPicked)) { needPicked = ''; $('needRoute').hidden = true; if (needLine) { needMap.removeLayer(needLine); needLine = null; } }
     tickExp2();
+    drawNeedMap();
   }
   if (dir.ok) {
     $('helplines').innerHTML = dir.data.directory.map((h) => {
       const ph = String(h.phone).replace(/[^\d+]/g, '');
-      return `<div class="helpline"><div><strong>${esc(h.name)}</strong><span>${esc(h.area)} · ${esc(h.hours)}</span></div><a class="big-btn call" href="tel:${esc(ph)}">${ic('phone')}${esc(h.phone)}</a></div>`;
+      return `<div class="helpline"><div><strong>${esc(h.name)}</strong><span>${esc(h.area)} · ${esc(h.hours)}</span></div><a class="big-btn call" href="tel:${esc(ph)}" data-copy-phone="${esc(ph)}">${ic('phone')}${esc(h.phone)}</a></div>`;
     }).join('');
   }
 }

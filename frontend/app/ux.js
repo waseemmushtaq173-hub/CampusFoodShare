@@ -346,7 +346,7 @@ function renderDemoBanner() {
     if (hidden) return;
     const b = document.createElement('div');
     b.id = 'demoBanner'; b.className = 'demo-banner';
-    b.innerHTML = `<span><strong>Sample data.</strong> The listings, people and requests you see are demo content, not real activity.</span><span class="demo-actions">${currentUser && currentUser.role === 'admin' ? '<button class="btn btn-sm btn-secondary" data-act="startfresh">Start empty</button>' : ''}<button class="btn btn-sm btn-ghost" data-act="hidedemo">Hide</button></span>`;
+    b.innerHTML = `<span><strong>Demo site.</strong> Some listings and people here are examples.</span><span class="demo-actions">${currentUser && currentUser.role === 'admin' ? '<button class="btn btn-sm btn-secondary" data-act="startfresh">Start empty</button>' : ''}<button class="btn btn-sm btn-ghost" data-act="hidedemo">Hide</button></span>`;
     document.getElementById('views').prepend(b);
   });
 }
