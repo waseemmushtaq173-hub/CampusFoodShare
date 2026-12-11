@@ -173,3 +173,5 @@ Render's free server sleeps after about 15 minutes without visitors, and its fil
 
 ### Checking everything at once
 `npm run check:live` tests the live site: pages, API, all four sign-ins, map helpers, record privacy and whether data is protected. `npm run check:live -- --write` also pushes one donation through donate, claim, stored record and clean-up. The backend console (`/system.html`) shows a green "Data is protected" box once the outside database is connected.
+
+**Update:** on your own computer a plain `npm start` now does this too. While it runs, every donation made on the live website appears in `backend/data/live-records.json` within about 5 seconds, and the terminal prints a line for each new one. `MIRROR=off` turns it off.

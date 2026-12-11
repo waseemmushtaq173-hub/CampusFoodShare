@@ -6,6 +6,8 @@
  */
 const { DB_FILE_PATH, RECORDS_PATH } = require('./src/storage/db');
 const remote = require('./src/storage/remote');
+const path = require('path');
+const { startMirror } = require('./src/records/mirror');
 
 function keepAwake() {
   const url = process.env.RENDER_EXTERNAL_URL;
@@ -23,6 +25,9 @@ function keepAwake() {
   const app = require('./server');
   app.start();
   keepAwake();
+  // on your own computer, also copy what the live website saves into backend/data/ as it happens (MIRROR=off to stop)
+  const onRender = process.env.RENDER || process.env.RENDER_EXTERNAL_URL;
+  if (!onRender && process.env.MIRROR !== 'off' && !process.argv.some((a) => a.startsWith('--mirror'))) startMirror(path.dirname(DB_FILE_PATH), '--mirror');
   const stop = async () => { await remote.flush(); process.exit(0); };
   process.on('SIGTERM', stop);
   process.on('SIGINT', stop);
