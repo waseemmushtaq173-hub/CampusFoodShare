@@ -21,7 +21,7 @@
   /* ── records ── */
   const TABS = {
     donations: { label: '🍱 Donations', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['donorName', 'Donor'], ['donorPhone', 'Phone'], ['food', 'Food'], ['meals', 'Meals'], ['kg', 'Kg'], ['pickupAddress', 'Pickup'], ['sentTo', 'Intended recipient'], ['claimedByNgo', 'Received by'], ['volunteer', 'Collector'], ['collectedAt', 'Collected', when], ['status', 'Status'], ['postedFrom', 'Posted from']] },
-    people: { label: '👥 People', cols: [['recordNo', 'No.'], ['name', 'Name'], ['role', 'Role'], ['email', 'Email'], ['phone', 'Phone'], ['organization', 'Organisation'], ['approval', 'Approval'], ['signedUpAt', 'Signed up', when], ['demoAccount', 'Account', (v) => (v ? 'Demo' : 'Real')]] },
+    people: { label: '👥 People', cols: [['recordNo', 'No.'], ['name', 'Name'], ['role', 'Role'], ['email', 'Email'], ['phone', 'Phone'], ['organization', 'Organisation'], ['approval', 'Approval'], ['signedUpAt', 'Signed up', when], ['lastSignInAt', 'Last sign-in', when], ['lastLocation', 'Last location'], ['lastLocationAt', 'Location time', when], ['demoAccount', 'Account', (v) => (v ? 'Demo' : 'Real')]] },
     requests: { label: '🆘 Food requests', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['name', 'Name'], ['phone', 'Phone'], ['people', 'People'], ['note', 'Note'], ['status', 'Status'], ['acceptedBy', 'Accepted by'], ['helpedBy', 'Helped by']] },
     messages: { label: '✉️ Messages', cols: [['recordNo', 'No.'], ['createdAt', 'When', when], ['name', 'Name'], ['email', 'Email'], ['message', 'Message']] },
   };
@@ -60,7 +60,7 @@
     clearInterval(recTimer);
     recTimer = setInterval(() => { if (currentRoute() === 'records') fetchRecords(); else clearInterval(recTimer); }, 8000);
   }
-  const LABELS = { recordNo: 'Record number', id: 'Backend ID', createdAt: 'Posted at', postedFrom: 'Posted from', donorName: 'Donor', donorPhone: 'Donor phone', donorAccountId: 'Donor account', food: 'Food', foodType: 'Food type', meals: 'Meals', kg: 'Kg', notes: 'Notes', useBefore: 'Pickup deadline', foodSafetyConfirmed: 'Food safety confirmed', pickupAddress: 'Pickup address', pickupLat: 'Pickup latitude', pickupLng: 'Pickup longitude', sentTo: 'Sent to', ashramPhone: 'Ashram phone', ashramAddress: 'Ashram address', ashramContact: 'Ashram contact person', transport: 'Delivery by', driverPhone: 'Driver phone', plannedArrival: 'Expected arrival', status: 'Status', claimedByNgo: 'Claimed by', volunteer: 'Volunteer', volunteerPhone: 'Volunteer phone', volunteerAccountId: 'Volunteer account', claimedAt: 'Claimed at', collectedAt: 'Collected at', deliveryStatus: 'Delivery status', distanceKm: 'Distance (km)' };
+  const LABELS = { recordNo: 'Record number', id: 'Backend ID', createdAt: 'Posted at', postedFrom: 'Posted from', donorName: 'Donor', donorPhone: 'Donor phone', donorAccountId: 'Donor account', food: 'Food', foodType: 'Food type', meals: 'Meals', kg: 'Kg', notes: 'Notes', useBefore: 'Pickup deadline', foodSafetyConfirmed: 'Food safety confirmed', pickupAddress: 'Pickup address', pickupLat: 'Pickup latitude', pickupLng: 'Pickup longitude', sentTo: 'Sent to', ashramPhone: 'Ashram phone', ashramAddress: 'Ashram address', ashramContact: 'Ashram contact person', transport: 'Delivery by', driverPhone: 'Driver phone', plannedArrival: 'Expected arrival', status: 'Status', claimedByNgo: 'Claimed by', volunteer: 'Volunteer', volunteerPhone: 'Volunteer phone', volunteerAccountId: 'Volunteer account', claimedAt: 'Claimed at', collectedAt: 'Collected at', rating: 'Rating (out of 5)', ratingComment: 'Rating comment', deliveryStatus: 'Delivery status', distanceKm: 'Distance (km)' };
   function details(no) {
     const d = rec && rec.donations.find((x) => x.recordNo === no);
     if (!d) return;
@@ -151,6 +151,15 @@
     $id('alertsBody').innerHTML = `<div class="panel"><h2>✉️ Message</h2><textarea class="input" id="alertText" rows="3">${esc(text)}</textarea><p class="muted">Tapping Send opens WhatsApp with this message ready. Nothing is sent automatically.</p></div>
       <div class="panel"><h2>👥 NGOs and volunteers (${people.length})</h2>${people.map((p) => `<div class="soon-row"><span>${p.role === 'ngo' ? '🏠' : '🙋'} ${esc(p.name)}<div class="meta">${esc(p.phone)}</div></span><button class="btn btn-primary btn-sm" data-wa="${esc(digits(p.phone))}">Send on WhatsApp</button></div>`).join('') || '<p class="muted">No one with a phone number yet.</p>'}</div>`;
   }
+
+  // real time: the moment anything is saved, the open Records page updates
+  let liveWait = null;
+  try {
+    new EventSource((window.CFS_API || '').replace(/\/+$/, '') + '/api/stream').addEventListener('update', () => {
+      if (currentRoute() !== 'records') return;
+      clearTimeout(liveWait); liveWait = setTimeout(fetchRecords, 400);
+    });
+  } catch (e) { /* the page still refreshes on a timer */ }
 
   const pages = { records: loadRecords, schedules: loadSchedules, routes: loadRoutes, alerts: loadAlerts };
   const original = loadRoute;

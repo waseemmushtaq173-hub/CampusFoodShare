@@ -774,3 +774,21 @@ test('the status page says whether data is protected from restarts', async () =>
   assert.equal(s.persistence.safe, false);
   assert.match(s.persistence.note, /restarts|sleeps/);
 });
+
+test('sign-ins, live locations and ratings are all saved to the backend', async () => {
+  const vol = await signin('volunteer@campusfoodshare.org', 'vol123', 'volunteer');
+  assert.equal((await call('POST', '/api/location', { lat: 12.91234, lng: 77.56789 }, vol)).status, 200);
+  const made = await call('POST', '/api/listings', listing({ foodTitle: 'Rate me' }), await signin('donor@campusfoodshare.org', 'donor123', 'donor'));
+  const ngo = await signin('ngo@campusfoodshare.org', 'ngo123', 'ngo');
+  const claim = await call('POST', `/api/listings/${made.data.listing.id}/claim`, { ngoName: 'NGO', volunteerName: 'V' }, ngo);
+  const admin = await signin('admin@campusfoodshare.org', 'admin123', 'admin');
+  await call('POST', `/api/listings/${made.data.listing.id}/collect`, { code: claim.data.listing.claimedBy.handoverCode }, admin);
+  assert.equal((await call('POST', `/api/listings/${made.data.listing.id}/feedback`, { rating: 4, comment: 'good food' }, ngo)).status, 200);
+  const rec = (await call('GET', '/api/admin/records', undefined, admin)).data;
+  const person = rec.people.find((p) => p.email === 'volunteer@campusfoodshare.org');
+  assert.equal(person.lastLocation, '12.91234, 77.56789');
+  assert.ok(person.lastSignInAt);
+  const don = rec.donations.find((d) => d.id === made.data.listing.id);
+  assert.equal(don.rating, 4);
+  assert.equal(don.ratingComment, 'good food');
+});

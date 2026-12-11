@@ -54,6 +54,7 @@ function keepRealData(fresh, db) {
   fresh.tracking = db.tracking || [];
   fresh.schedules = db.schedules || [];
   fresh.messages = db.messages || [];
+  fresh.volunteerLocations = db.volunteerLocations || {};
 }
 function ensureFreshDemo() {
   if (process.env.DEMO_MODE === 'off') return false;
@@ -80,6 +81,8 @@ function createSession(userId) {
   const db = readDb();
   db.sessions = (db.sessions || []).filter((x) => x.exp > Date.now());
   db.sessions.push({ h: sha(token), userId, exp: Date.now() + SESSION_TTL });
+  const who = (db.users || []).find((u) => u.id === userId);
+  if (who) who.lastSignInAt = new Date().toISOString();
   writeDb(db);
   return token;
 }
@@ -600,12 +603,22 @@ app.get('/api/leaderboard', (req, res) => {
 
 // ---------- live volunteer / NGO locations ----------
 const liveLocations = new Map(); // userId -> { userId, name, lat, lng, accuracy, at }
+const locationSaved = new Map(); // userId -> { t, lat, lng } last written to the database
 
 app.post('/api/location', requireRole(USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), (req, res) => {
   const lat = Number(req.body && req.body.lat), lng = Number(req.body && req.body.lng);
   if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return res.status(400).json({ error: 'Valid lat/lng required' });
   liveLocations.set(req.user.id, { userId: req.user.id, name: req.user.name, lat, lng, accuracy: Number(req.body.accuracy) || null, at: Date.now() });
   broadcast({ at: Date.now() }, 'location');
+  // keep the latest position in the database too: at once when they have moved 50 m, otherwise every 20 seconds
+  const prev = locationSaved.get(req.user.id);
+  if (!prev || Date.now() - prev.t > 20000 || calculateHaversineDistance(prev.lat, prev.lng, lat, lng) > 0.05) {
+    locationSaved.set(req.user.id, { t: Date.now(), lat, lng });
+    const db = readDb();
+    db.volunteerLocations = { ...(db.volunteerLocations || {}), [req.user.id]: { name: req.user.name, lat: Number(lat.toFixed(5)), lng: Number(lng.toFixed(5)), at: new Date().toISOString() } };
+    writeDb(db);
+    broadcast({ at: Date.now() });
+  }
   res.json({ ok: true });
 });
 

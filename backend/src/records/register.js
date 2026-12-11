@@ -38,6 +38,7 @@ function donationRow(db, l) {
     status: l.status,
     claimedByNgo: c ? c.ngoName : '', volunteer: c ? c.volunteerName : '', volunteerPhone: c ? c.volunteerPhone || '' : '', volunteerAccountId: c ? c.userId || '' : '',
     claimedAt: c ? c.claimedAt : '', collectedAt: c ? c.collectedAt || '' : '',
+    rating: l.feedback ? l.feedback.rating : '', ratingComment: l.feedback ? l.feedback.comment : '',
     deliveryStatus: l.delivery ? l.delivery.status : '', distanceKm: l.delivery && l.delivery.distanceKm != null ? l.delivery.distanceKm : '',
   };
 }
@@ -61,9 +62,11 @@ function updateRegister(file, db) {
     if (!present.has(id) && !['collected', 'expired', 'withdrawn'].includes(r.status)) r.status = 'withdrawn';
   }
   for (const u of db.users || []) {
+    const at = (db.volunteerLocations || {})[u.id];
     put('people', 'USR', u.id, {
       id: u.id, name: u.name, role: u.role, email: u.email, phone: u.phone || '', organization: u.organization || '',
       approval: u.suspended ? 'suspended' : u.approval || 'approved', demoAccount: !isRealUserId(u.id), signedUpAt: u.createdAt || '',
+      lastSignInAt: u.lastSignInAt || '', lastLocation: at ? `${at.lat}, ${at.lng}` : '', lastLocationAt: at ? at.at : '',
     });
   }
   for (const q of [...(db.requests || [])].reverse()) {
