@@ -144,9 +144,9 @@ const DIET_DOT = { Veg: '#22a45d', 'Non-Veg': '#d0342c', Vegan: '#0f9d8a', Baker
 const walkMins = (km) => Math.max(1, Math.round((km / 5) * 60));
 const FOOD_ICON = { Veg: 'utensils', 'Non-Veg': 'flame', Vegan: 'leaf', Bakery: 'box' };
 const NEED_TXT = {
-  en: { walk: 'min walk', ride: 'min by vehicle', maps: 'Open in Google Maps', you: 'You are here', finding: 'Finding the road…', away: 'km by road', copied: 'Phone number copied' },
-  hi: { walk: 'मिनट पैदल', ride: 'मिनट गाड़ी से', maps: 'Google Maps में खोलें', you: 'आप यहाँ हैं', finding: 'रास्ता खोज रहे हैं…', away: 'किमी सड़क से', copied: 'नंबर कॉपी हो गया' },
-  kn: { walk: 'ನಿಮಿಷ ನಡಿಗೆ', ride: 'ನಿಮಿಷ ವಾಹನದಲ್ಲಿ', maps: 'Google Maps ನಲ್ಲಿ ತೆರೆಯಿರಿ', you: 'ನೀವು ಇಲ್ಲಿದ್ದೀರಿ', finding: 'ದಾರಿ ಹುಡುಕುತ್ತಿದೆ…', away: 'ಕಿಮೀ ರಸ್ತೆಯಲ್ಲಿ', copied: 'ಸಂಖ್ಯೆ ನಕಲಾಗಿದೆ' },
+  en: { walk: 'min walk', ride: 'min by vehicle', maps: 'Open in Google Maps', you: 'You are here', finding: 'Finding the road…', away: 'km by road', copied: 'Phone number copied', ask: 'Request this food' },
+  hi: { walk: 'मिनट पैदल', ride: 'मिनट गाड़ी से', maps: 'Google Maps में खोलें', you: 'आप यहाँ हैं', finding: 'रास्ता खोज रहे हैं…', away: 'किमी सड़क से', copied: 'नंबर कॉपी हो गया', ask: 'यह खाना मँगाएँ' },
+  kn: { walk: 'ನಿಮಿಷ ನಡಿಗೆ', ride: 'ನಿಮಿಷ ವಾಹನದಲ್ಲಿ', maps: 'Google Maps ನಲ್ಲಿ ತೆರೆಯಿರಿ', you: 'ನೀವು ಇಲ್ಲಿದ್ದೀರಿ', finding: 'ದಾರಿ ಹುಡುಕುತ್ತಿದೆ…', away: 'ಕಿಮೀ ರಸ್ತೆಯಲ್ಲಿ', copied: 'ಸಂಖ್ಯೆ ನಕಲಾಗಿದೆ', ask: 'ಈ ಊಟವನ್ನು ಕೇಳಿ' },
 };
 const nt = (k) => (NEED_TXT[lang] || NEED_TXT.en)[k];
 // walking is only a sensible suggestion for short distances
@@ -196,6 +196,8 @@ async function showRoute(id) {
   bar.innerHTML = `<div><strong>${esc(l.foodTitle)}</strong><span>${esc(l.location.address)} · ${esc(km)} ${esc(nt('away'))} · ${esc(travel(l.distanceKm))}</span></div><a class="big-btn go" target="_blank" rel="noopener" href="${gmaps(l)}">${ic('navigation')}${esc(nt('maps'))}</a>`;
 }
 document.addEventListener('click', (e) => {
+  const top = e.target.closest('.food-card .food-top, .food-card .food-body');
+  if (top) top.closest('.food-card').querySelector('[data-ask-food]').click();
   const go2 = e.target.closest('[data-road]');
   if (go2) return showRoute(go2.dataset.road);
   const call = e.target.closest('[data-copy-phone]');
@@ -226,7 +228,8 @@ async function loadNeed() {
         <div class="food-top" style="--kind:${DIET_DOT[kind]}"><span class="food-num">${i + 1}</span><span class="food-ico">${ic(FOOD_ICON[kind])}</span><span class="food-kind">${esc(kind)}</span><span class="pill timer" data-exp2="${esc(l.useBefore)}"></span></div>
         <div class="food-body"><h3>${esc(l.foodTitle)}</h3><p>${esc(l.donorName)} · ${esc(l.location.address)}</p>
           <div class="food-facts"><div><b>${esc(l.quantityMeals)}</b><span>${esc(t('meals'))}</span></div><div><b>${esc(l.distanceKm)} ${esc(t('km'))}</b><span>${esc(travel(l.distanceKm))}</span></div></div></div>
-        <div class="food-actions"><button type="button" class="big-btn go" data-road="${esc(l.id)}">${ic('navigation')}${esc(t('takeMe'))}</button>${phone ? `<a class="big-btn call" href="tel:${esc(phone)}" data-copy-phone="${esc(phone)}" title="${esc(phone)}">${ic('phone')}${esc(t('call'))}</a>` : ''}<span class="big-btn say speak" role="button" tabindex="0" data-speak-text="${esc(say)}" title="Listen">${ic('volume')}</span></div>
+        <div class="food-ask"><button type="button" class="big-btn go" data-ask-food="${esc(l.id)}" data-title="${esc(l.foodTitle)}" data-lat="${esc(ngoLocation.lat)}" data-lng="${esc(ngoLocation.lng)}">🙏 ${esc(nt('ask'))}</button></div>
+        <div class="food-actions"><button type="button" class="big-btn call" data-road="${esc(l.id)}">${ic('navigation')}${esc(t('takeMe'))}</button>${phone ? `<a class="big-btn call" href="tel:${esc(phone)}" data-copy-phone="${esc(phone)}" title="${esc(phone)}">${ic('phone')}${esc(t('call'))}</a>` : ''}<span class="big-btn say speak" role="button" tabindex="0" data-speak-text="${esc(say)}" title="Listen">${ic('volume')}</span></div>
       </article>`;
     }).join('') || `<div class="big-note wait">${esc(t('noFoodNear'))}</div>`;
     if (!needItems.some((l) => l.id === needPicked)) { needPicked = ''; $('needRoute').hidden = true; if (needLine) { needMap.removeLayer(needLine); needLine = null; } }

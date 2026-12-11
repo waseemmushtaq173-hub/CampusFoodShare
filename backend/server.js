@@ -128,6 +128,7 @@ app.use('/api', (req, res, next) => {
 const { resolveTarget, cleanTransport, farDeliveryError, deliveryFields, notifyTarget } = require('./src/tracking/delivery');
 const registerTrackingRoutes = require('./src/tracking/routes');
 const registerRecordRoutes = require('./src/records/routes');
+const registerFoodRequestRoutes = require('./src/requests/foodRequests');
 const { startMirror } = require('./src/records/mirror');
 const { isRealUserId } = require('./src/records/register');
 const visibleNotifications = (db, user) => (db.notifications || []).filter((n) => !n.audience || (user && (user.role === USER_ROLES.ADMIN || n.audience.includes(user.id))));
@@ -341,8 +342,15 @@ function isMine(l, user) {
   return user.role === USER_ROLES.ADMIN;
 }
 
+/** A delivery to a person who asked for food: their name, address and phone are hidden from everyone but the donor and admin. */
+function hidePrivateDrop(l, user) {
+  if (!l.privateDrop || (user && (user.role === USER_ROLES.ADMIN || l.donorId === user.id))) return l;
+  const { targetOrgCustom, targetOrgName, delivery, ...rest } = l;
+  return { ...rest, claimedBy: rest.claimedBy ? { ngoName: 'A person who asked for food', claimedAt: rest.claimedBy.claimedAt, collectedAt: rest.claimedBy.collectedAt } : null };
+}
 /** Handover PIN is only visible to the owning donor, the claimant, the assigned volunteer and admins. */
-function sanitizeListing(l, user) {
+function sanitizeListing(listing, user) {
+  const l = hidePrivateDrop(listing, user);
   let out = l;
   const privileged = user && (user.role === USER_ROLES.ADMIN || l.donorId === user.id || isMine(l, user) || (l.targetOrgUserId && l.targetOrgUserId === user.id));
   if (!privileged) {
@@ -688,7 +696,7 @@ app.get('/api/requests', requireRole(USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER_
   const lat = parseFloat(req.query.lat) || 12.9716;
   const lng = parseFloat(req.query.lng) || 77.5946;
   const open = (readDb().requests || [])
-    .filter((r) => ['open', 'accepted'].includes(reqStatus(r)))
+    .filter((r) => !r.listingId && ['open', 'accepted'].includes(reqStatus(r)))
     .map((r) => ({ ...r, distanceKm: calculateHaversineDistance(lat, lng, r.lat, r.lng) }))
     .sort((a, b) => a.distanceKm - b.distanceKm);
   res.json({ requests: open, peopleWaiting: open.reduce((sum, r) => sum + r.people, 0) });
@@ -822,6 +830,7 @@ app.get('/api/public/donations/:id', (req, res) => {
 // delivery tracking, live map and map helper endpoints live in backend/src/tracking/
 registerTrackingRoutes(app, { readDb, writeDb, sha, crypto });
 registerRecordRoutes(app, { readDb, writeDb, requireRole, newId });
+registerFoodRequestRoutes(app, { readDb, writeDb, sha, crypto, newId });
 
 app.post('/api/public/donations/:id/withdraw', (req, res) => {
   const db = readDb();

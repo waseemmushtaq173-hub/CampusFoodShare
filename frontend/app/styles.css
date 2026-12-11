@@ -345,3 +345,6 @@ body.easy .cmd-btn, body.easy .live-badge, body.easy .page-heading p { display: 
 .food-facts div { background: var(--surface-2); border-radius: 10px; padding: 8px 10px; } .food-facts b { display: block; font-size: 1.15rem; } .food-facts span { font-size: .76rem; color: var(--muted); }
 .food-actions { display: flex; gap: 8px; padding: 12px 16px 16px; } .food-actions .go { flex: 1; } .food-actions .big-btn { padding: 0 14px; }
 @media (max-width: 600px) { .need-map { height: 260px; } .food-grid { grid-template-columns: 1fr; } }
+.food-top, .food-body { cursor: pointer; }
+.food-ask { padding: 12px 16px 0; } .food-ask .big-btn { width: 100%; min-height: 48px; font-size: 1rem; }
+.food-actions { padding-top: 8px; } .food-actions [data-road] { flex: 1; }

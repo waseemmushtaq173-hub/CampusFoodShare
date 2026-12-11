@@ -75,6 +75,7 @@ function deliveryAccess(db, req, id, token) {
   const l = (db.listings || []).find((x) => x.id === id);
   if (!l || !l.delivery) return null;
   if (token && (db.tracking || []).some((t) => t.listingId === id && t.h === sha(String(token)))) return { l, who: 'donor' };
+  if (token && (db.receiverKeys || []).some((t) => t.listingId === id && t.h === sha(String(token)))) return { l, who: 'ashram' };
   const u = req.user;
   if (u) {
     if (u.role === USER_ROLES.ADMIN) return { l, who: 'admin' };
@@ -91,7 +92,7 @@ function deliveryView(db, l, who) {
     id: l.id, foodTitle: l.foodTitle, foodType: l.foodType, quantityMeals: l.quantityMeals, weightKg: l.weightKg, status: l.status, useBefore: l.useBefore,
     pickup: { lat: l.location.lat, lng: l.location.lng, address: l.location.address },
     target: { name: l.targetOrgName, lat: p ? p.lat : null, lng: p ? p.lng : null, address: c ? c.address : (o && o.address) || '', phone: c ? c.phone : (o && o.phone) || '' },
-    transport: l.transport || null, delivery: l.delivery, trail: (l.delivery && l.delivery.trail) || [], donorName: l.donorName, donorPhone: l.donorPhone || '', who,
+    transport: l.transport || null, delivery: l.delivery, trail: (l.delivery && l.delivery.trail) || [], donorName: l.donorName, donorPhone: l.donorPhone || '', who, toPerson: !!l.privateDrop,
   };
 }
 function advanceDelivery(db, l, stage, who) {
@@ -150,7 +151,7 @@ app.get('/api/system/deliveries', (req, res) => {
   const db = readDb();
   // admins can ask for the complete records (recorded path and contact numbers) with ?full=1; everyone else gets the summary
   if (req.query.full && req.user && req.user.role === USER_ROLES.ADMIN) { const rows = buildDeliveryRows(db); return res.json({ count: rows.length, deliveries: rows }); }
-  const rows = (db.listings || []).filter((l) => l.delivery).map((l) => {
+  const rows = (db.listings || []).filter((l) => l.delivery && !l.privateDrop).map((l) => {
     const p = targetPoint(db, l), d = l.delivery;
     return {
       id: l.id, food: l.foodTitle, meals: l.quantityMeals, weightKg: l.weightKg, donor: l.donorName, receiver: l.targetOrgName,
@@ -164,7 +165,7 @@ app.get('/api/system/deliveries', (req, res) => {
 });
 app.get('/api/live', (req, res) => {
   const db = readDb();
-  const live = (db.listings || []).filter((l) => l.delivery && l.delivery.status === 'on_the_way').map((l) => {
+  const live = (db.listings || []).filter((l) => l.delivery && !l.privateDrop && l.delivery.status === 'on_the_way').map((l) => {
     const prog = deliveryProgress(db, l);
     return { id: l.id, foodTitle: l.foodTitle, quantityMeals: l.quantityMeals, targetOrgName: l.targetOrgName, vehicleType: l.transport && l.transport.vehicleType, distanceKm: l.delivery.distanceKm, leftKm: l.delivery.distanceKm != null ? Number((l.delivery.distanceKm * (1 - prog)).toFixed(1)) : null, progress: Number(prog.toFixed(3)), departedAt: l.delivery.departedAt, etaAt: l.delivery.etaAt, live: !!(l.delivery.vehicle && Date.now() - Date.parse(l.delivery.vehicle.at) < 180000) };
   });
@@ -175,7 +176,7 @@ app.get('/api/live/:id', (req, res) => {
   const l = (db.listings || []).find((x) => x.id === req.params.id);
   const dl = l && l.delivery;
   const recent = dl && dl.status === 'delivered' && Date.now() - Date.parse(dl.deliveredAt) < 3600000;
-  if (!dl || (dl.status !== 'on_the_way' && !recent)) return res.status(404).json({ error: 'This delivery is not on the road right now' });
+  if (!dl || l.privateDrop || (dl.status !== 'on_the_way' && !recent)) return res.status(404).json({ error: 'This delivery is not on the road right now' });
   res.json({ delivery: liveView(db, l) });
 });
 /** The donor can hand the courier a link that lets the courier's phone start the delivery and share its live location. */

@@ -176,7 +176,7 @@
     if (dl.status !== 'delivered') {
       if (canSteer && dl.status === 'scheduled') actions += '<button class="go" data-stage="on_the_way">🚚 Vehicle has left</button>';
       if (canSteer && dl.status === 'on_the_way') actions += `<label class="share"><input type="checkbox" id="share" ${share ? 'checked' : ''}/> 📍 Share this phone's location so everyone can see the vehicle move</label>`;
-      actions += D.who === 'ashram' ? '<button class="go" data-stage="delivered">✅ We received the food</button>' : `<button class="go ${dl.status === 'scheduled' ? 'alt' : ''}" data-stage="delivered">✅ Food delivered</button>`;
+      actions += D.who === 'ashram' ? '<button class="go" data-stage="delivered">✅ ${D.toPerson ? 'I' : 'We'} received the food</button>' : `<button class="go ${dl.status === 'scheduled' ? 'alt' : ''}" data-stage="delivered">✅ Food delivered</button>`;
     } else actions = '<a class="call" style="text-align:center;padding:16px;display:block" href="/">Share more food</a>';
     if (canSteer && dl.status !== 'delivered') actions += '<button class="go alt" data-driver>📲 Send tracking link to the driver</button>';
     if (D.who === 'viewer') actions = dl.status === 'delivered' ? '<p class="note" style="color:var(--cf-green)">✅ Delivered. Thank you!</p>' : '<p class="note">👀 You are watching live. The map updates every few seconds.</p>';
@@ -195,7 +195,7 @@
       </div>
       <div class="card"><div class="row"><div class="av">${t && t.mode === 'vehicle' ? '🚚' : '🙋'}</div><div class="tx"><b>${vehName}</b>${plate}${t && t.driverName ? `<small>Driver: ${esc(t.driverName)}</small>` : ''}</div>${dphone ? `<a class="call" href="tel:${esc(tel(dphone))}">📞 Driver</a>` : ''}</div>
         <div class="food" style="margin-top:12px"><span>🍽️ ${esc(D.foodTitle)}</span><span>${esc(D.quantityMeals)} meals</span>${D.weightKg ? `<span>${esc(D.weightKg)} kg</span>` : ''}</div></div>
-      ${D.target.phone ? `<div class="card"><div class="row"><div class="av">🏠</div><div class="tx"><b>${esc(D.target.name)}</b><small>Receiving ashram</small></div><a class="call" href="tel:${esc(tel(D.target.phone))}">📞 Call</a></div></div>` : ''}
+      ${D.target.phone ? `<div class="card"><div class="row"><div class="av">🏠</div><div class="tx"><b>${esc(D.target.name)}</b><small>${D.toPerson ? 'Asked for this food' : 'Receiving ashram'}</small></div><a class="call" href="tel:${esc(tel(D.target.phone))}">📞 Call</a></div></div>` : ''}
       ${D.who === 'ashram' && D.donorPhone ? `<div class="card"><div class="row"><div class="av">🍲</div><div class="tx"><b>${esc(D.donorName)}</b><small>Donor</small></div><a class="call" href="tel:${esc(tel(D.donorPhone))}">📞 Call</a></div></div>` : ''}
       <div class="actions">${actions}</div>`;
     drawMap(v);

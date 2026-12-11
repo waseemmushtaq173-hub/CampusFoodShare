@@ -792,3 +792,30 @@ test('sign-ins, live locations and ratings are all saved to the backend', async 
   assert.equal(don.rating, 4);
   assert.equal(don.ratingComment, 'good food');
 });
+
+test('a person can ask for a food, the donor sends it by vehicle, and their address stays private', async () => {
+  const donor = await signin('donor@campusfoodshare.org', 'donor123', 'donor');
+  const made = await call('POST', '/api/listings', listing({ foodTitle: 'Ask me for this' }), donor);
+  const id = made.data.listing.id;
+  const ask = await call('POST', `/api/listings/${id}/request`, { name: 'Asha', phone: '9000011111', address: 'Hut 4, Temple Road', people: 3, lat: 12.93, lng: 77.58 });
+  assert.equal(ask.status, 201);
+  const { id: reqId, key } = ask.data;
+  assert.equal((await call('GET', '/api/food-requests/incoming')).data.requests.length, 0, 'strangers see nothing');
+  const incoming = (await call('GET', '/api/food-requests/incoming', undefined, donor)).data.requests;
+  assert.equal(incoming.find((r) => r.id === reqId).phone, '9000011111');
+  assert.equal((await call('POST', `/api/food-requests/${reqId}/send`, { transport: { mode: 'self' } })).status, 404, 'strangers cannot send');
+  const sent = await call('POST', `/api/food-requests/${reqId}/send`, { transport: { mode: 'vehicle', vehicleType: 'Auto', driverName: 'Ravi', driverPhone: '9000022222' } }, donor);
+  assert.equal(sent.status, 200);
+  const mine = (await call('GET', `/api/food-requests/${reqId}?key=${key}`)).data.request;
+  assert.equal(mine.status, 'accepted');
+  assert.equal(mine.transport.vehicleType, 'Auto');
+  assert.ok(mine.trackUrl);
+  const publicText = JSON.stringify([(await call('GET', '/api/listings')).data, (await call('GET', '/api/system/deliveries')).data, (await call('GET', '/api/dashboard')).data]);
+  assert.ok(!publicText.includes('Temple Road') && !publicText.includes('9000011111') && !publicText.includes('Asha'), 'nothing private is public');
+  const driverToken = new URL('http://x' + sent.data.trackUrl).searchParams.get('token');
+  assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'on_the_way', token: driverToken })).status, 200);
+  assert.equal((await call('GET', `/api/live/${id}`)).status, 404);
+  assert.equal((await call('GET', `/api/delivery/${id}?token=${key}`)).data.delivery.who, 'ashram');
+  assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'delivered', token: key })).status, 200);
+  assert.equal((await call('GET', `/api/food-requests/${reqId}?key=${key}`)).data.request.status, 'delivered');
+});

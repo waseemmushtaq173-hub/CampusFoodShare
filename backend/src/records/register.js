@@ -72,7 +72,7 @@ function updateRegister(file, db) {
   for (const q of [...(db.requests || [])].reverse()) {
     if (String(q.id).startsWith('req-seed')) continue;
     put('requests', 'REQ', q.id, {
-      id: q.id, createdAt: q.createdAt, name: q.name || '', phone: q.phone || '', note: q.note || '', people: q.people, lat: q.lat, lng: q.lng, status: q.status,
+      id: q.id, createdAt: q.createdAt, askedFor: q.foodTitle || '', address: q.address || '', name: q.name || '', phone: q.phone || '', note: q.note || '', people: q.people, lat: q.lat, lng: q.lng, status: q.status,
       acceptedBy: q.acceptedBy ? q.acceptedBy.name : '', helpedBy: q.helpedBy || '',
     });
   }
