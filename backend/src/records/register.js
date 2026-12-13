@@ -1,5 +1,5 @@
 /**
- * THE PERMANENT RECORDS REGISTER  (backend/data/records.json)
+ * THE PERMANENT RECORDS REGISTER  (backend/data/local-records.json; on your own PC records.json is the live website's copy)
  *
  * Every time the database is saved, this copies each real record into a register that only ever grows:
  *   donations  who donated what, from where, to whom, who claimed or delivered it, and what happened (also withdrawn ones)

@@ -5,7 +5,7 @@
  *  - farDeliveryError: far deliveries and unlisted ashrams need a vehicle or the donor bringing it
  *  - deliveryFields: the delivery record created with the donation (status, measured distance)
  *  - notifyTarget: tells the receiving ashram (or the admin, for an unlisted ashram) as soon as food is sent
- * Part 2, the live endpoints, is in routes.js. The stored data is in backend/data/db.json and deliveries.json.
+ * Part 2, the live endpoints, is in routes.js. The stored data is in backend/data/db.json and local-deliveries.json.
  */
 const { calculateHaversineDistance } = require('../utils/haversine');
 const { addNotification } = require('../storage/db');

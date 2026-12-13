@@ -7,7 +7,7 @@
  *  GET  /api/live, /api/live/:id     read-only live map for anyone waiting (no phone numbers or driver details)
  *  GET  /api/system/deliveries       the stored records (admins: ?full=1 for the full path and contacts)
  *  GET  /api/geo/search, /api/geo/route   address search and road routes (cached)
- * Data is saved by backend/src/storage/db.js into db.json (listings[].delivery) and the readable deliveries.json.
+ * Data is saved by backend/src/storage/db.js into db.json (listings[].delivery) and the readable local-deliveries.json.
  */
 const { calculateHaversineDistance } = require('../utils/haversine');
 const { USER_ROLES, LISTING_STATUS } = require('../models/schemas');

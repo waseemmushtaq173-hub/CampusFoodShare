@@ -6,8 +6,8 @@
  *   node backend/server.js --mirror=https://some-other-address
  *
  * Files written (never uploaded to git, they contain personal details):
- *   backend/data/live-records.json     every donation, person, food request and message, with record numbers
- *   backend/data/live-deliveries.json  every delivery with coordinates and the recorded path
+ *   backend/data/records.json     every donation, person, food request and message, with record numbers
+ *   backend/data/deliveries.json  every delivery with coordinates and the recorded path
  */
 const fs = require('fs');
 const path = require('path');
@@ -57,12 +57,12 @@ function startMirror(dir, arg) {
       }
       const records = await get('/api/admin/records');
       const deliveries = await get('/api/system/deliveries?full=1');
-      save('live-records.json', records);
+      save('records.json', records);
       saveTable(records);
-      save('live-deliveries.json', { count: deliveries.count, deliveries: deliveries.deliveries });
+      save('deliveries.json', { count: deliveries.count, deliveries: deliveries.deliveries });
       // announce each new donation in the terminal as it arrives
       for (const d of [...records.donations].reverse()) {
-        if (!seen.has(d.id) && !first) console.log(`Mirror: NEW ${d.recordNo}  "${d.food}"  from ${d.donorName}  -> saved in backend/data/live-records.json`);
+        if (!seen.has(d.id) && !first) console.log(`Mirror: NEW ${d.recordNo}  "${d.food}"  from ${d.donorName}  -> saved in backend/data/records.json`);
         seen.add(d.id);
       }
       first = false;
@@ -70,7 +70,7 @@ function startMirror(dir, arg) {
       if (line !== last) { console.log(`Mirror: ${line} (from ${base})`); last = line; }
     } catch (e) { if (e.message !== last) { console.log(`Mirror: waiting for ${base} (${e.message})`); last = e.message; } }
   }
-  console.log(`Mirroring ${base} into backend/data/live-records.json and live-deliveries.json every 5 seconds`);
+  console.log(`Mirroring ${base} into backend/data/records.json and deliveries.json every 5 seconds`);
   sync();
   return setInterval(sync, 5000);
 }

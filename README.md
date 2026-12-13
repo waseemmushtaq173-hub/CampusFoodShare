@@ -163,7 +163,7 @@ Run `npm run demo:prepare` a few minutes before showing the project. It wakes th
 
 ### Seeing the live site's data in VS Code
 The live site on Render stores its data on Render's server, which is a different computer from yours, so those files are not in your VS Code folder. Two ways to bring them over:
-- `npm run start:mirror` starts the project on your PC **and** copies the live data into `backend/data/live-records.json` and `live-deliveries.json` every 15 seconds. Donations made on the website appear in VS Code within seconds.
+- `npm run start:mirror` starts the project on your PC **and** copies the live data into `backend/data/records.json` and `deliveries.json` every 15 seconds. Donations made on the website appear in VS Code within seconds.
 - `npm run pull:deliveries` copies it once.
 
 ### Why donations disappear on Render's free plan, and the fix
@@ -174,7 +174,7 @@ Render's free server sleeps after about 15 minutes without visitors, and its fil
 ### Checking everything at once
 `npm run check:live` tests the live site: pages, API, all four sign-ins, map helpers, record privacy and whether data is protected. `npm run check:live -- --write` also pushes one donation through donate, claim, stored record and clean-up. The backend console (`/system.html`) shows a green "Data is protected" box once the outside database is connected.
 
-**Update:** on your own computer a plain `npm start` now does this too. While it runs, every donation made on the live website appears in `backend/data/live-records.json` within about 5 seconds, and the terminal prints a line for each new one. `MIRROR=off` turns it off.
+**Update:** on your own computer a plain `npm start` now does this too. While it runs, every donation made on the live website appears in `backend/data/records.json` within about 5 seconds, and the terminal prints a line for each new one. `MIRROR=off` turns it off.
 
 ## Requesting a particular food
 
@@ -182,4 +182,6 @@ A person in need taps **Request this food** on any listing (no account needed) a
 
 ## Watching live data in VS Code
 
-Open the project folder in VS Code and allow automatic tasks when it asks (or run `npm run watch:data`). Every 5 seconds `backend/data/live-data.md` (readable tables; press Ctrl+Shift+V) and `backend/data/live-records.json` are updated from the live website. These files are never uploaded to GitHub.
+Open the project folder in VS Code and allow automatic tasks when it asks (or run `npm run watch:data`). Every 5 seconds `backend/data/live-data.md` (readable tables; press Ctrl+Shift+V) and `backend/data/records.json` are updated from the live website. These files are never uploaded to GitHub.
+
+**Which file is which (on your own PC):** `records.json`, `deliveries.json` and `live-data.md` in `backend/data/` are copies of the live website. `db.json`, `local-records.json` and `local-deliveries.json` hold only what was entered on this computer's own server.
