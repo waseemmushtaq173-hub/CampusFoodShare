@@ -31,6 +31,23 @@ function startMirror(dir, arg) {
   };
   const save = (name, payload) => fs.writeFileSync(path.join(dir, name), JSON.stringify({ copiedFrom: base, lastSync: new Date().toISOString(), note: 'A copy of the live backend. Contains personal details: do not share.', ...payload }, null, 2), 'utf-8');
 
+  // the same data as an easy-to-read table; rewritten only when something changes
+  let table = '';
+  const cell = (v) => String(v == null || v === '' ? '-' : v).replace(/\|/g, '/').replace(/\s+/g, ' ');
+  const time = (v) => (v ? new Date(v).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '-');
+  const section = (title, heads, rows) => [`## ${title} (${rows.length})`, '', `| ${heads.join(' | ')} |`, `|${heads.map(() => '---').join('|')}|`, ...rows.map((r) => `| ${r.map(cell).join(' | ')} |`), ''].join('\n');
+  function saveTable(r) {
+    const body = [
+      section('Food donations', ['No.', 'When', 'Donor', 'Phone', 'Food', 'Meals', 'Pickup', 'Status'], r.donations.map((d) => [d.recordNo, time(d.createdAt), d.donorName, d.donorPhone, d.food, d.meals, d.pickupAddress, d.status])),
+      section('Food requests', ['No.', 'When', 'Name', 'Phone', 'Asked for', 'Deliver to', 'People', 'Status'], (r.requests || []).map((q) => [q.recordNo, time(q.createdAt), q.name, q.phone, q.askedFor, q.address, q.people, q.status])),
+      section('People', ['No.', 'Name', 'Role', 'Email', 'Phone', 'Last sign-in', 'Last location'], r.people.map((p) => [p.recordNo, p.name, p.role, p.email, p.phone, time(p.lastSignInAt), p.lastLocation])),
+      section('Messages', ['No.', 'When', 'Name', 'Email', 'Message'], (r.messages || []).map((m) => [m.recordNo, time(m.createdAt), m.name, m.email, m.message])),
+    ].join('\n');
+    if (body === table) return;
+    table = body;
+    fs.writeFileSync(path.join(dir, 'live-data.md'), `# Live data from ${base}\n\nLast change: ${time(Date.now())} (India time). Contains personal details: do not share.\n\n${body}`, 'utf-8');
+  }
+
   async function sync() {
     try {
       if (!token) {
@@ -41,6 +58,7 @@ function startMirror(dir, arg) {
       const records = await get('/api/admin/records');
       const deliveries = await get('/api/system/deliveries?full=1');
       save('live-records.json', records);
+      saveTable(records);
       save('live-deliveries.json', { count: deliveries.count, deliveries: deliveries.deliveries });
       // announce each new donation in the terminal as it arrives
       for (const d of [...records.donations].reverse()) {

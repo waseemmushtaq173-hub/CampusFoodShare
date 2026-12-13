@@ -1,0 +1,14 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Live data from website",
+      "type": "shell",
+      "command": "npm run watch:data",
+      "isBackground": true,
+      "problemMatcher": [],
+      "presentation": { "panel": "dedicated", "reveal": "always", "focus": false },
+      "runOptions": { "runOn": "folderOpen" }
+    }
+  ]
+}

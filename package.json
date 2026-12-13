@@ -7,6 +7,7 @@
     "check:live": "node scripts/check-live.js",
     "start:mirror": "node backend/server.js --mirror",
     "demo:prepare": "node scripts/prepare-demo.js",
+    "watch:data": "node scripts/watch-data.js",
     "pull:deliveries": "node scripts/pull-deliveries.js",
     "sample:delivery": "node scripts/sample-delivery.js",
     "start": "node backend/boot.js",

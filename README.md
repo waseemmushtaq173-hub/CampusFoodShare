@@ -179,3 +179,7 @@ Render's free server sleeps after about 15 minutes without visitors, and its fil
 ## Requesting a particular food
 
 A person in need taps **Request this food** on any listing (no account needed) and gives a name, phone number and address. The donor sees an alert at the bottom of the screen (signed in, or on the same phone or laptop they donated from), chooses how to send it (on foot, bike, auto, car or van), and both can follow the delivery on the map. The person's name, phone and address are never shown publicly. Code: `backend/src/requests/foodRequests.js`, `frontend/foodrequest.js`.
+
+## Watching live data in VS Code
+
+Open the project folder in VS Code and allow automatic tasks when it asks (or run `npm run watch:data`). Every 5 seconds `backend/data/live-data.md` (readable tables; press Ctrl+Shift+V) and `backend/data/live-records.json` are updated from the live website. These files are never uploaded to GitHub.
