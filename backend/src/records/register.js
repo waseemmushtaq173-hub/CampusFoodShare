@@ -71,8 +71,16 @@ function updateRegister(file, db) {
   }
   for (const q of [...(db.requests || [])].reverse()) {
     if (String(q.id).startsWith('req-seed')) continue;
+    const l = q.listingId ? (db.listings || []).find((x) => x.id === q.listingId) : null;
+    const sent = l && l.privateDrop && ['accepted', 'helped'].includes(q.status);
+    const t = sent ? l.transport || {} : {};
+    const dl = sent ? l.delivery || {} : {};
     put('requests', 'REQ', q.id, {
-      id: q.id, createdAt: q.createdAt, askedFor: q.foodTitle || '', address: q.address || '', name: q.name || '', phone: q.phone || '', note: q.note || '', people: q.people, lat: q.lat, lng: q.lng, status: q.status,
+      id: q.id, createdAt: q.createdAt, askedFor: q.foodTitle || '', address: q.address || '', name: q.name || '', phone: q.phone || '', note: q.note || '', people: q.people, lat: q.lat, lng: q.lng, status: dl.status === 'delivered' ? 'delivered' : dl.status === 'on_the_way' ? 'on the way' : q.status,
+      answeredAt: q.acceptedAt || q.declinedAt || '',
+      sentBy: !sent ? '' : t.mode === 'self' ? 'Donor brings it' : [t.vehicleType, t.vehicleNumber, t.driverName, t.driverPhone].filter(Boolean).join(' · '),
+      deliveryStatus: dl.status || '', leftAt: dl.departedAt || '', deliveredAt: dl.deliveredAt || '',
+      liveLocation: dl.vehicle ? `${dl.vehicle.lat}, ${dl.vehicle.lng}` : '', liveLocationAt: dl.vehicle ? dl.vehicle.at : '',
       acceptedBy: q.acceptedBy ? q.acceptedBy.name : '', helpedBy: q.helpedBy || '',
     });
   }

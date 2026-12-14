@@ -128,7 +128,7 @@ module.exports = function registerFoodRequestRoutes(app, { readDb, writeDb, sha,
     const l = r && (db.listings || []).find((x) => x.id === r.listingId);
     if (!r || !l || !canAnswer(db, req, l, (req.body || {}).donorToken)) return res.status(404).json({ error: 'Request not found, or you do not have access to it' });
     if (statusOf(db, r) !== 'open') return res.status(409).json({ error: 'This request is already closed' });
-    r.status = 'declined';
+    r.status = 'declined'; r.declinedAt = new Date().toISOString();
     writeDb(db);
     res.json({ message: 'The person has been told you cannot send it.' });
   });

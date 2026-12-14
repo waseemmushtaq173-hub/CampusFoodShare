@@ -4,6 +4,7 @@
 (() => {
   const API = (window.CFS_API || '').replace(/\/+$/, '');
   const MINE = 'cf_food_requests';
+  const SENDING = 'cf_food_sending';
   const read = (k) => { try { return JSON.parse(localStorage.getItem(k) || '[]'); } catch (e) { return []; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { /* private browsing */ } };
   const esc = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -31,6 +32,41 @@
     modal.innerHTML = `<div class="fr-box" role="dialog" aria-label="${esc(title)}"><div class="fr-head"><h3>${esc(title)}</h3><button type="button" class="fr-x" data-fr="close" aria-label="Close">✕</button></div>${html}</div>`;
     modal.hidden = false;
   };
+
+  /* ── notifications: a pop-up, a short sound, and the phone/computer's own notification ── */
+  const toasts = document.createElement('div');
+  toasts.className = 'fr-toasts';
+  document.body.append(toasts);
+  let audio = null;
+  /** Browsers only allow sound and notifications after the person has tapped something, so this runs on taps. */
+  function allowAlerts() {
+    try { audio = audio || new (window.AudioContext || window.webkitAudioContext)(); if (audio.state === 'suspended') audio.resume(); } catch (e) { /* no sound */ }
+    try { if (window.Notification && Notification.permission === 'default') Notification.requestPermission(); } catch (e) { /* not supported */ }
+  }
+  function beep() {
+    if (!audio || audio.state !== 'running') return;
+    [0, 0.18].forEach((at, i) => {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = i ? 1175 : 880; g.gain.value = 0.12;
+      o.connect(g); g.connect(audio.destination);
+      o.start(audio.currentTime + at); o.stop(audio.currentTime + at + 0.14);
+    });
+  }
+  function notify(title, body, action) {
+    const t = document.createElement('button');
+    t.type = 'button'; t.className = 'fr-toast'; t.dataset.fr = action;
+    t.innerHTML = `<b>${esc(title)}</b><span>${esc(body)}</span>`;
+    toasts.append(t);
+    setTimeout(() => t.remove(), 12000);
+    beep();
+    try {
+      if (navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate([200, 80, 200]);
+      if (document.hidden && window.Notification && Notification.permission === 'granted') {
+        const n = new Notification(title, { body });
+        n.onclick = () => { window.focus(); n.close(); };
+      }
+    } catch (e) { /* the pop-up on the page is enough */ }
+  }
 
   /* ── the person in need ── */
   let point = null;
@@ -71,19 +107,20 @@
     open('Request sent', `<div class="fr-big">✅</div><p class="fr-center"><b>The donor has been told.</b><br>When they send the food, you will see it here and can watch it come on a map.</p><button type="button" class="fr-btn big" data-fr="mine">See my request</button>`);
     refresh();
   }
+  const stateOf = (m) => (m.status === 'accepted' && m.delivery && m.delivery.status === 'on_the_way' ? 'on_the_way' : m.status);
   const STATE = {
-    open: ['⏳', 'Waiting for the donor'], accepted: ['🚚', 'Food is coming to you'], delivered: ['✅', 'Food delivered'],
+    on_the_way: ['🛵', 'On the way now'], open: ['⏳', 'Waiting for the donor'], accepted: ['✅', 'Accepted: food will be sent'], delivered: ['✅', 'Food delivered'],
     declined: ['🙁', 'The donor could not send it'], expired: ['⌛', 'This request has ended'], cancelled: ['✖', 'Cancelled'],
   };
   let mine = [], incoming = [];
   function showMine() {
     open('My food requests', mine.map((m) => {
-      const [ico, label] = STATE[m.status] || STATE.open;
+      const [ico, label] = STATE[stateOf(m)] || STATE.open;
       const t = m.transport;
       const how = t ? (t.mode === 'self' ? 'The donor is bringing it' : `By ${t.vehicleType}${t.driverName ? `, driver ${t.driverName}` : ''}`) : '';
       const phone = (t && t.driverPhone) || m.donorPhone;
-      return `<div class="fr-card"><div class="fr-state s-${esc(m.status)}">${ico} ${label}</div><b>${esc(m.foodTitle)}</b><span>from ${esc(m.donorName)}${how ? ` · ${esc(how)}` : ''}</span>
-        <div class="fr-row">${m.trackUrl ? `<a class="fr-btn" href="${esc(m.trackUrl)}">🗺️ Watch it on the map</a>` : ''}${phone ? `<a class="fr-btn soft" href="tel:${esc(tel(phone))}">📞 ${esc(phone)}</a>` : ''}</div></div>`;
+      return `<div class="fr-card"><div class="fr-state s-${esc(stateOf(m))}">${ico} ${label}</div><b>${esc(m.foodTitle)}</b><span>from ${esc(m.donorName)}${how ? ` · ${esc(how)}` : ''}</span>
+        <div class="fr-row">${m.trackUrl ? `<a class="fr-btn" href="${esc(m.trackUrl)}">🗺️ ${stateOf(m) === 'on_the_way' ? 'See live location' : 'Watch it on the map'}</a>` : ''}${phone ? `<a class="fr-btn soft" href="tel:${esc(tel(phone))}">📞 ${esc(phone)}</a>` : ''}</div></div>`;
     }).join('') || '<p>No requests yet.</p>');
   }
 
@@ -113,14 +150,25 @@
     btn.disabled = true; err.hidden = true;
     const r = await api(`/api/food-requests/${encodeURIComponent(card.dataset.req)}/${action}`, body);
     if (!r.ok) { err.textContent = r.data.error || 'Something went wrong'; err.hidden = false; btn.disabled = false; return; }
+    if (action === 'send') {
+      const q = incoming.find((x) => x.id === card.dataset.req) || {};
+      write(SENDING, [{ id: card.dataset.req, name: q.name, food: q.foodTitle, url: r.data.trackUrl, at: Date.now() }, ...read(SENDING)].slice(0, 5));
+    }
     card.innerHTML = action === 'send'
       ? `<div class="fr-state s-accepted">🚚 ${esc(r.data.message)}</div><a class="fr-btn" href="${esc(r.data.trackUrl)}">🗺️ Start the delivery on the map</a>`
       : `<div class="fr-state">${esc(r.data.message)}</div>`;
     refresh();
   }
 
+  const sending = () => read(SENDING).filter((s) => Date.now() - s.at < 6 * 3600000);
+  function showSending() {
+    open('Food you are sending', sending().map((s) => `<div class="fr-card"><b>🙋 ${esc(s.name)}</b><span>${esc(s.food)}</span><a class="fr-btn" href="${esc(s.url)}">🗺️ Start or follow the delivery</a></div>`).join('') || '<p>Nothing to deliver right now.</p>');
+  }
+
   /* ── events ── */
   document.addEventListener('click', (e) => {
+    allowAlerts();
+    if (e.target.closest('.fr-toast')) e.target.closest('.fr-toast').remove();
     const ask = e.target.closest('[data-ask-food]');
     if (ask) {
       e.preventDefault();
@@ -141,26 +189,48 @@
     if (what === 'close') close();
     else if (what === 'mine') showMine();
     else if (what === 'incoming') showIncoming();
+    else if (what === 'sending') showSending();
     else answer(b, what);
   });
   modal.addEventListener('submit', (e) => { e.preventDefault(); submitAsk(e.target); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
 
-  /* ── keep both sides up to date ── */
-  let known = 0;
+  /* ── keep both sides up to date, and tell people the moment something changes ── */
+  const SEEN_IN = 'cf_food_seen_incoming', SEEN_MINE = 'cf_food_seen_status';
+  const seenStatus = () => { try { return JSON.parse(localStorage.getItem(SEEN_MINE) || '{}'); } catch (e) { return {}; } };
   async function refresh() {
-    const [inc, own] = await Promise.all([
+    const own = read(MINE);
+    const [inc, got] = await Promise.all([
       api(`/api/food-requests/incoming?donations=${encodeURIComponent(donorKeys().join(','))}`),
-      Promise.all(read(MINE).map((m) => api(`/api/food-requests/${encodeURIComponent(m.id)}?key=${encodeURIComponent(m.key)}`))),
+      Promise.all(own.map((m) => api(`/api/food-requests/${encodeURIComponent(m.id)}?key=${encodeURIComponent(m.key)}`))),
     ]);
-    if (inc.ok) incoming = inc.data.requests;
-    mine = own.filter((r) => r.ok).map((r) => r.data.request);
+    // your own request is never shown back to you as someone else asking
+    if (inc.ok) incoming = inc.data.requests.filter((q) => !own.some((m) => m.id === q.id));
+    mine = got.filter((r) => r.ok).map((r) => r.data.request);
+
+    const told = read(SEEN_IN);
+    const fresh = incoming.filter((q) => !told.includes(q.id));
+    fresh.slice(0, 3).forEach((q) => notify(`🔔 ${q.name} is asking for food`, `${q.people} ${q.people === 1 ? 'person' : 'people'} · ${q.foodTitle} · tap to answer`, 'incoming'));
+    if (fresh.length) write(SEEN_IN, [...fresh.map((q) => q.id), ...told].slice(0, 100));
+
+    const seen = seenStatus();
+    mine.forEach((m) => {
+      const now = stateOf(m);
+      if (seen[m.id] && seen[m.id] !== now) {
+        const [ico, label] = STATE[now] || STATE.open;
+        const body = now === 'declined' ? `${m.donorName} cannot send ${m.foodTitle}. Please choose another food.` : `${m.foodTitle} from ${m.donorName} · tap to see`;
+        notify(`${ico} ${label}`, body, 'mine');
+      }
+      seen[m.id] = now;
+    });
+    try { localStorage.setItem(SEEN_MINE, JSON.stringify(seen)); } catch (e) { /* ignore */ }
+
     const latest = mine[0];
     dock.innerHTML = (incoming.length ? `<button type="button" class="fr-pill alert" data-fr="incoming">🔔 ${incoming.length} ${incoming.length === 1 ? 'person is' : 'people are'} asking for food</button>` : '')
-      + (latest ? `<button type="button" class="fr-pill" data-fr="mine">${(STATE[latest.status] || STATE.open).join(' ')}</button>` : '');
-    if (incoming.length > known && navigator.vibrate && navigator.userActivation && navigator.userActivation.hasBeenActive) navigator.vibrate(200);
-    known = incoming.length;
+      + (sending().length ? '<button type="button" class="fr-pill" data-fr="sending">📦 Food you are sending</button>' : '')
+      + (latest ? `<button type="button" class="fr-pill" data-fr="mine">${(STATE[stateOf(latest)] || STATE.open).join(' ')}</button>` : '');
   }
   refresh();
-  setInterval(() => { if (!document.hidden) refresh(); }, 8000);
+  // keeps checking in a background tab too, so the notification still arrives there
+  setInterval(refresh, 5000);
 })();

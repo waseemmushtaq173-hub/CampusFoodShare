@@ -39,7 +39,7 @@ function startMirror(dir, arg) {
   function saveTable(r) {
     const body = [
       section('Food donations', ['No.', 'When', 'Donor', 'Phone', 'Food', 'Meals', 'Pickup', 'Status'], r.donations.map((d) => [d.recordNo, time(d.createdAt), d.donorName, d.donorPhone, d.food, d.meals, d.pickupAddress, d.status])),
-      section('Food requests', ['No.', 'When', 'Name', 'Phone', 'Asked for', 'Deliver to', 'People', 'Status'], (r.requests || []).map((q) => [q.recordNo, time(q.createdAt), q.name, q.phone, q.askedFor, q.address, q.people, q.status])),
+      section('Food requests', ['No.', 'When', 'Name', 'Phone', 'Asked for', 'Deliver to', 'People', 'Status', 'Answered', 'Sent by', 'Live location'], (r.requests || []).map((q) => [q.recordNo, time(q.createdAt), q.name, q.phone, q.askedFor, q.address, q.people, q.status, time(q.answeredAt), q.sentBy, q.liveLocation])),
       section('People', ['No.', 'Name', 'Role', 'Email', 'Phone', 'Last sign-in', 'Last location'], r.people.map((p) => [p.recordNo, p.name, p.role, p.email, p.phone, time(p.lastSignInAt), p.lastLocation])),
       section('Messages', ['No.', 'When', 'Name', 'Email', 'Message'], (r.messages || []).map((m) => [m.recordNo, time(m.createdAt), m.name, m.email, m.message])),
     ].join('\n');

@@ -815,6 +815,12 @@ test('a person can ask for a food, the donor sends it by vehicle, and their addr
   const driverToken = new URL('http://x' + sent.data.trackUrl).searchParams.get('token');
   assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'on_the_way', token: driverToken })).status, 200);
   assert.equal((await call('GET', `/api/live/${id}`)).status, 404);
+  assert.equal((await call('POST', `/api/delivery/${id}/location`, { lat: 12.95, lng: 77.59, token: driverToken })).status, 200);
+  const admin = await signin('admin@campusfoodshare.org', 'admin123', 'admin');
+  const row = (await call('GET', '/api/admin/records', undefined, admin)).data.requests.find((q) => q.id === reqId);
+  assert.equal(row.status, 'on the way');
+  assert.equal(row.liveLocation, '12.95, 77.59');
+  assert.ok(row.answeredAt && row.sentBy.startsWith('Auto'));
   assert.equal((await call('GET', `/api/delivery/${id}?token=${key}`)).data.delivery.who, 'ashram');
   assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'delivered', token: key })).status, 200);
   assert.equal((await call('GET', `/api/food-requests/${reqId}?key=${key}`)).data.request.status, 'delivered');
