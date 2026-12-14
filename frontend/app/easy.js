@@ -406,15 +406,15 @@ async function loadRequestRecords() {
       <div class="need-meta"><span class="pill">${ic('clock')}${esc(new Date(q.createdAt).toLocaleString())}</span>${q.phone ? `<span class="pill">${ic('phone')}${esc(q.phone)}</span>` : ''}<span class="pill"><b>${esc(q.status)}</b></span>${q.sentBy || q.acceptedBy ? `<span class="pill">${esc(q.sentBy || q.acceptedBy)}</span>` : ''}${q.liveLocation ? `<span class="pill">${ic('pin')}${esc(q.liveLocation)}</span>` : ''}</div></div></div>`).join('') || `<div class="big-note wait">${esc(t('noReq'))}</div>`;
 }
 async function loadRequests() {
-  if (currentUser && currentUser.role === 'admin') { const old = $('foodAsks'); if (old) old.innerHTML = ''; return loadRequestRecords(); }
+  // whoever posted a food can accept requests for it; the admin otherwise only keeps the records
+  if (currentUser && currentUser.role === 'admin') { showFoodAsks(); return loadRequestRecords(); }
   showFoodAsks();
   const r = await api(`/api/requests?${locQuery()}`);
   if (!r.ok) return;
   $('requestsList').innerHTML = r.data.requests.map(requestCard).join('') || `<div class="big-note wait">${esc(t('noReq'))}</div>`;
 }
 /** Requests for one particular food (the donor's own, or any for NGOs and volunteers), with Accept and send. */
-function showFoodAsks() {
-  const box = $('foodAsks');
+function showFoodAsks(box = $('foodAsks')) {
   if (!box || !window.CFFood) return;
   if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
   if (box.querySelector('[data-way].on')) return; // do not wipe a choice being made
@@ -423,7 +423,25 @@ function showFoodAsks() {
   const html = list.map(window.CFFood.incomingCard).join('') + mineToSend;
   box.innerHTML = html ? `<div class="food-asks">${html}</div>` : '';
 }
-document.addEventListener('cffood:update', () => { if (currentUser && currentUser.role !== 'admin' && currentRoute() === 'requests') showFoodAsks(); });
+/** The donor's dashboard starts with the people who are asking for their food. */
+function showDashboardAsks() {
+  const body = $('dashboardBody');
+  if (!body || !window.CFFood || !currentUser) return;
+  let panel = document.getElementById('dashAsks');
+  if (!panel) {
+    panel = document.createElement('div');
+    panel.id = 'dashAsks'; panel.className = 'panel dash-asks';
+    panel.innerHTML = '<div class="panel-head"><div><h2>🔔 Requests for your food</h2><p class="muted">Accept and choose how to send it. New requests appear by themselves.</p></div></div><div></div>';
+    body.prepend(panel);
+  }
+  showFoodAsks(panel.lastElementChild);
+  if (!panel.lastElementChild.innerHTML) panel.lastElementChild.innerHTML = '<div class="big-note wait">Nobody is waiting for your food right now.</div>';
+}
+document.addEventListener('cffood:update', () => {
+  if (!currentUser) return;
+  if (currentRoute() === 'requests') showFoodAsks();
+  if (currentRoute() === 'dashboard' && (currentUser.role === 'donor' || document.getElementById('dashAsks'))) showDashboardAsks();
+});
 async function loadNeedsPanel() {
   const r = await api(`/api/requests?${locQuery()}`);
   const body = $('dashboardBody');

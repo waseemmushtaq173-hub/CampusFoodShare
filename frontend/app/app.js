@@ -521,6 +521,7 @@ async function loadDashboard() {
   }
   tickCountdowns(); animateCounts(body);
   if (['donor', 'ngo', 'volunteer'].includes(d.role)) loadNeedsPanel();
+  if (d.role === 'donor' || (window.CFFood && window.CFFood.waiting().length)) showDashboardAsks();
 }
 
 /* ── Admin pages ── */

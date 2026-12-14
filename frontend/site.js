@@ -358,7 +358,7 @@
     bar.hidden = !account;
     if (!account) return;
     bar.innerHTML = useAccount
-      ? `<span><b>Posting as ${esc(account.name)}</b> (${esc(account.role)}). This food appears on the public list below and in your dashboard.</span><span class="acct-actions"><a href="/app/#/mylistings">My dashboard</a><button type="button" id="acct-guest">Post as a guest instead</button></span>`
+      ? `<span><b>Posting as ${esc(account.name)}</b> (${esc(account.role)}). This food appears on the public list below and in your dashboard.</span><span class="acct-actions"><a href="/requests.html?role=donor">🔔 Donor dashboard: accept requests</a><a href="/app/#/mylistings">My dashboard</a><button type="button" id="acct-guest">Post as a guest instead</button></span>`
       : `<span>You are signed in as <b>${esc(account.name)}</b>.</span><span class="acct-actions"><button type="button" id="acct-use">Post with my account</button></span>`;
     $('#acct-guest') && $('#acct-guest').addEventListener('click', () => { useAccount = false; renderAcctBar(); });
     $('#acct-use') && $('#acct-use').addEventListener('click', () => { useAccount = true; renderAcctBar(); });

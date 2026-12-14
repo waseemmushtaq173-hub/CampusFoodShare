@@ -22,8 +22,12 @@
       ${q.trackUrl ? `<a class="fr-btn" href="${esc(q.trackUrl)}">🗺️ ${q.status === 'delivered' ? 'See the delivery' : 'Start or follow the delivery'}</a>` : ''}</div>`;
   }
   function answering() {
-    if (isAdmin()) return section(`🗂️ Record of all requests (${board.length})`, board.map(doneCard).join('') || empty('No requests yet.'))
-      + '<div class="rq-note">Admins keep the records. Donors, NGOs and volunteers accept the requests.</div>';
+    if (isAdmin()) {
+      const own = board.filter((q) => q.status === 'open' && !q.readOnly);
+      return '<div class="rq-note">You are signed in as admin, who keeps the records. To accept requests as a donor, switch to a donor login. <button type="button" class="fr-btn" data-switch>🔁 Sign in as donor</button></div>'
+        + (own.length ? section(`🔔 For food you posted (${own.length})`, own.map(F.incomingCard).join('')) : '')
+        + section(`🗂️ Record of all requests (${board.length})`, board.map(doneCard).join('') || empty('No requests yet.'));
+    }
     const waiting = board.filter((q) => q.status === 'open');
     const done = board.filter((q) => q.status !== 'open');
     return section(`🔔 Waiting for your answer (${waiting.length})`, waiting.map(F.incomingCard).join('') || empty('Nobody is waiting right now. New requests appear here by themselves.'))
@@ -50,7 +54,7 @@
 
   function render(force) {
     document.querySelectorAll('[data-role]').forEach((b) => b.classList.toggle('on', b.dataset.role === role));
-    const count = { donor: isAdmin() ? 0 : board.filter((q) => q.status === 'open').length, needy: F.mine().length, ngo: isHelper() ? board.filter((q) => q.status === 'open').length + general.length : 0 };
+    const count = { donor: board.filter((q) => q.status === 'open' && !q.readOnly).length, needy: F.mine().length, ngo: isHelper() ? board.filter((q) => q.status === 'open').length + general.length : 0 };
     count.volunteer = count.ngo;
     document.querySelectorAll('[data-role] em').forEach((el) => { const n = count[el.parentElement.dataset.role]; el.textContent = n; el.hidden = !n; });
     $('#rqWho').innerHTML = user ? `Signed in as <b>${esc(user.name)}</b> (${esc(user.role)})${user.approval === 'pending' ? ' · waiting for admin approval' : ''}` : '';
@@ -87,6 +91,7 @@
     render();
   }
   document.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-switch]')) { try { localStorage.removeItem('cf_token'); } catch (err) { /* ignore */ } location.href = '/app/?signin=1'; return; }
     const r = e.target.closest('[data-role]');
     if (r) { role = r.dataset.role; try { localStorage.setItem(KEY, role); } catch (err) { /* ignore */ } render(true); return; }
     const h = e.target.closest('[data-help-any]');

@@ -349,3 +349,4 @@ body.easy .cmd-btn, body.easy .live-badge, body.easy .page-heading p { display: 
 .food-ask { padding: 12px 16px 0; } .food-ask .big-btn { width: 100%; min-height: 48px; font-size: 1rem; }
 .food-actions { padding-top: 8px; } .food-actions [data-road] { flex: 1; }
 .food-asks { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.dash-asks { margin-bottom: 16px; border: 2px solid #c2410c; }
