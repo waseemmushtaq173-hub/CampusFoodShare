@@ -858,3 +858,13 @@ test('scammers: guest food waits for the admin, pending accounts see no one, the
     assert.equal((await srv.api('GET', '/api/requests', undefined, nu)).status, 403, 'no phone numbers before approval');
   } finally { await srv.stop(); try { fs.unlinkSync(file); } catch (e) { /* ignore */ } }
 });
+
+test('every script on every page parses (a typo must not leave a page stuck loading)', () => {
+  const vm = require('node:vm');
+  const root = path.join(__dirname, '..', '..', 'frontend');
+  const files = [root, path.join(root, 'app')].flatMap((d) => fs.readdirSync(d).map((f) => path.join(d, f)));
+  for (const f of files.filter((x) => x.endsWith('.js'))) assert.doesNotThrow(() => new vm.Script(fs.readFileSync(f, 'utf8')), f);
+  for (const f of files.filter((x) => x.endsWith('.html'))) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/<script(?![^>]*src=)[^>]*>([\s\S]*?)<\/script>/g)) assert.doesNotThrow(() => new vm.Script(m[1]), f);
+  }
+});

@@ -21,6 +21,7 @@ function startMirror(dir, arg) {
   const email = process.env.MIRROR_ADMIN_EMAIL || 'admin@campusfoodshare.org';
   const password = process.env.MIRROR_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'admin123';
   let token = null, last = '';
+  let waitUntil = 0; // after a refused sign-in, so repeated tries never lock the admin out
   const seen = new Set();
   let first = true;
 
@@ -52,7 +53,12 @@ function startMirror(dir, arg) {
   async function sync() {
     try {
       if (!token) {
+        if (Date.now() < waitUntil) return;
         const r = await fetch(`${base}/api/auth/signin`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email, password, role: 'admin' }), signal: AbortSignal.timeout(90000) });
+        if ([401, 403, 429].includes(r.status)) {
+          waitUntil = Date.now() + 15 * 60000;
+          throw new Error(`admin sign-in refused (${r.status}). Put ADMIN_PASSWORD=your password in the .env file and restart this watcher`);
+        }
         if (!r.ok) throw new Error(`admin sign-in failed (${r.status})`);
         token = (await r.json()).token;
       }
