@@ -692,7 +692,7 @@ app.post('/api/requests', (req, res) => {
   res.status(201).json({ message: 'Request received', id: request.id });
 });
 
-app.get('/api/requests', requireRole(USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), (req, res) => {
+app.get('/api/requests', requireRole(USER_ROLES.DONOR, USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), (req, res) => {
   const lat = parseFloat(req.query.lat) || 12.9716;
   const lng = parseFloat(req.query.lng) || 77.5946;
   const open = (readDb().requests || [])
@@ -711,7 +711,7 @@ app.get('/api/requests/:id', (req, res) => {
   } });
 });
 
-app.post('/api/requests/:id/accept', requireRole(USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), (req, res) => {
+app.post('/api/requests/:id/accept', requireRole(USER_ROLES.DONOR, USER_ROLES.NGO, USER_ROLES.VOLUNTEER), (req, res) => {
   const db = readDb();
   const request = (db.requests || []).find((r) => r.id === req.params.id);
   if (!request) return res.status(404).json({ error: 'Request not found' });
@@ -941,7 +941,7 @@ app.get('/api/system/logs', (req, res) => res.json({ logs: apiLog.slice(0, 60) }
 
 app.get('/api/directory', (req, res) => res.json({ directory: readDb().directory || [] }));
 
-app.post('/api/requests/:id/help', requireRole(USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), (req, res) => {
+app.post('/api/requests/:id/help', requireRole(USER_ROLES.DONOR, USER_ROLES.NGO, USER_ROLES.VOLUNTEER), (req, res) => {
   const db = readDb();
   const request = (db.requests || []).find((r) => r.id === req.params.id);
   if (!request) return res.status(404).json({ error: 'Request not found' });

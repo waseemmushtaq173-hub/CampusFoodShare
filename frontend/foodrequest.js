@@ -195,16 +195,37 @@
     else if (what === 'mine') showMine();
     else if (what === 'incoming') showIncoming();
     else if (what === 'sending') showSending();
+    else if (what === 'calls') location.href = '/app/#/requests';
     else answer(b, what);
   });
   modal.addEventListener('submit', (e) => { e.preventDefault(); submitAsk(e.target); });
   document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !modal.hidden) close(); });
+
+  /* ── "I need any food" calls, for signed-in donors, NGOs and volunteers (not the admin) ── */
+  let role = null, general = 0;
+  async function checkCalls() {
+    let token = null; try { token = localStorage.getItem('cf_token'); } catch (e) { /* ignore */ }
+    if (!token) { role = null; general = 0; return; }
+    if (!role || role.token !== token) { const me = await api('/api/auth/me'); role = { token, name: me.ok ? me.data.user.role : '' }; }
+    if (!['donor', 'ngo', 'volunteer'].includes(role.name)) { general = 0; return; }
+    const r = await api('/api/requests');
+    if (!r.ok) return;
+    const open = r.data.requests.filter((q) => q.status === 'open');
+    general = open.length;
+    const told = read('cf_food_seen_calls');
+    const fresh = open.filter((q) => !told.includes(q.id));
+    if (fresh.length) {
+      notify('🆘 Someone needs food', `${fresh[0].people} ${fresh[0].people === 1 ? 'person' : 'people'}, ${fresh[0].distanceKm.toFixed(1)} km away · tap to help`, 'calls');
+      write('cf_food_seen_calls', [...fresh.map((q) => q.id), ...told].slice(0, 100));
+    }
+  }
 
   /* ── keep both sides up to date, and tell people the moment something changes ── */
   const SEEN_IN = 'cf_food_seen_incoming', SEEN_MINE = 'cf_food_seen_status';
   const seenStatus = () => { try { return JSON.parse(localStorage.getItem(SEEN_MINE) || '{}'); } catch (e) { return {}; } };
   async function refresh() {
     const own = read(MINE);
+    await checkCalls();
     const [inc, got] = await Promise.all([
       api(`/api/food-requests/incoming?donations=${encodeURIComponent(donorKeys().join(','))}`),
       Promise.all(own.map((m) => api(`/api/food-requests/${encodeURIComponent(m.id)}?key=${encodeURIComponent(m.key)}`))),
@@ -232,11 +253,12 @@
 
     const latest = mine[0];
     dock.innerHTML = (incoming.length ? `<button type="button" class="fr-pill alert" data-fr="incoming">🔔 ${incoming.length} ${incoming.length === 1 ? 'person is' : 'people are'} asking for food</button>` : '')
+      + (general ? `<button type="button" class="fr-pill alert" data-fr="calls">🆘 ${general} ${general === 1 ? 'call' : 'calls'} for food</button>` : '')
       + (sending().length ? '<button type="button" class="fr-pill" data-fr="sending">📦 Food you are sending</button>' : '')
       + (latest ? `<button type="button" class="fr-pill" data-fr="mine">${(STATE[stateOf(latest)] || STATE.open).join(' ')}</button>` : '');
     document.dispatchEvent(new CustomEvent('cffood:update'));
   }
-  window.CFFood = { api, donorKeys, incomingCard, esc, tel, STATE, stateOf, mine: () => mine, refresh };
+  window.CFFood = { api, donorKeys, incomingCard, waiting: () => incoming, sending, esc, tel, STATE, stateOf, mine: () => mine, refresh };
   refresh();
   // keeps checking in a background tab too, so the notification still arrives there
   setInterval(refresh, 5000);

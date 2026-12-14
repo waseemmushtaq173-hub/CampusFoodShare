@@ -23,12 +23,12 @@ module.exports = function registerFoodRequestRoutes(app, { readDb, writeDb, sha,
     if (r.status === 'open' && (Date.now() - Date.parse(r.createdAt) > TTL || !l || l.status === LISTING_STATUS.EXPIRED)) return 'expired';
     return r.status;
   };
-  /** May this caller answer requests for this donation? */
+  /** May this caller answer requests for this donation? Donors answer for their own food; NGOs and volunteers may help. Admins only keep the records. */
   const canAnswer = (db, req, l, donorToken) => {
     if (donorToken && (db.tracking || []).some((t) => t.listingId === l.id && t.h === sha(String(donorToken)))) return true;
     const u = req.user;
     if (!u || u.approval === 'pending') return false;
-    return [USER_ROLES.ADMIN, USER_ROLES.NGO, USER_ROLES.VOLUNTEER].includes(u.role) || l.donorId === u.id;
+    return [USER_ROLES.NGO, USER_ROLES.VOLUNTEER].includes(u.role) || l.donorId === u.id;
   };
 
   app.post('/api/listings/:id/request', (req, res) => {
@@ -85,12 +85,15 @@ module.exports = function registerFoodRequestRoutes(app, { readDb, writeDb, sha,
     const u = req.user;
     const out = (db.requests || []).filter((r) => r.listingId).map((r) => {
       const l = (db.listings || []).find((x) => x.id === r.listingId);
-      if (!l || !canAnswer(db, req, l, owned.get(l.id))) return null;
+      if (!l) return null;
+      // the admin sees every request as a record, but cannot answer it
+      const may = canAnswer(db, req, l, owned.get(l.id));
+      if (!may && !(u && u.role === USER_ROLES.ADMIN)) return null;
       const status = statusOf(db, r);
       const mineToFollow = u && (u.role === USER_ROLES.ADMIN || l.donorId === u.id || r.answeredById === u.id);
       const byLink = owned.has(l.id) && canAnswer(db, { user: null }, l, owned.get(l.id));
       return {
-        id: r.id, listingId: l.id, status, foodTitle: l.foodTitle, donorName: l.donorName, name: r.name, phone: r.phone, address: r.address, note: r.note, people: r.people,
+        id: r.id, listingId: l.id, readOnly: !may, status, foodTitle: l.foodTitle, donorName: l.donorName, name: r.name, phone: r.phone, address: r.address, note: r.note, people: r.people,
         createdAt: r.createdAt, answeredAt: r.acceptedAt || r.declinedAt || '',
         distanceKm: Number(calculateHaversineDistance(l.location.lat, l.location.lng, r.lat, r.lng).toFixed(1)),
         onTheWay: !!(l.delivery && l.delivery.status === 'on_the_way'),

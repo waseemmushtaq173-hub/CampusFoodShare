@@ -45,7 +45,7 @@ const CLAIM_ROLES = ['ngo', 'volunteer', 'admin'];
 /* ── Role menus ── */
 const NAV = {
   guest: [['start', 'Start Here', 'home'], ['need', 'Find Food', 'utensils'], ['track', 'My Request', 'clock'], ['explore', 'Live Map', 'map'], ['insights', 'Insights', 'chart'], ['overview', 'About', 'heart'], ['roadmap', 'Roadmap', 'rocket']],
-  donor: [['dashboard', 'Dashboard', 'grid'], ['give', 'Donate Food', 'gift'], ['mylistings', 'My Listings', 'list'], ['explore', 'Live Map', 'map'], ['post', 'Detailed Form', 'plus'], ['schedules', 'Recurring Surplus', 'calendar', true], ['insights', 'Insights', 'chart'], ['roadmap', 'Roadmap', 'rocket'], ['settings', 'Settings', 'sliders']],
+  donor: [['dashboard', 'Dashboard', 'grid'], ['requests', 'Food Requests', 'heart'], ['give', 'Donate Food', 'gift'], ['mylistings', 'My Listings', 'list'], ['explore', 'Live Map', 'map'], ['post', 'Detailed Form', 'plus'], ['schedules', 'Recurring Surplus', 'calendar', true], ['insights', 'Insights', 'chart'], ['roadmap', 'Roadmap', 'rocket'], ['settings', 'Settings', 'sliders']],
   ngo: [['dashboard', 'Dashboard', 'grid'], ['requests', 'Food Requests', 'heart'], ['explore', 'Find & Claim', 'map'], ['pickups', 'My Pickups', 'truck'], ['org', 'Our Requirements', 'store'], ['routes', 'Route Planner', 'route', true], ['insights', 'Insights', 'chart'], ['roadmap', 'Roadmap', 'rocket'], ['settings', 'Settings', 'sliders']],
   volunteer: [['dashboard', 'Dashboard', 'grid'], ['requests', 'Food Requests', 'heart'], ['explore', 'Available Pickups', 'map'], ['pickups', 'My Tasks', 'truck'], ['routes', 'Route Planner', 'route', true], ['insights', 'Insights', 'chart'], ['roadmap', 'Roadmap', 'rocket'], ['settings', 'Settings', 'sliders']],
   admin: [['dashboard', 'Overview', 'grid'], ['requests', 'Food Requests', 'heart'], ['moderation', 'All Listings', 'list'], ['users', 'Users & Roles', 'users'], ['inbox', 'Messages', 'message'], ['explore', 'Live Map', 'map'], ['insights', 'Insights', 'chart'], ['reports', 'Reports & Certificates', 'award', true], ['integrations', 'SMS & WhatsApp', 'message', true], ['roadmap', 'Roadmap', 'rocket'], ['settings', 'Settings', 'sliders']],
@@ -520,7 +520,7 @@ async function loadDashboard() {
       <div class="glass panel"><h2>Most urgent near you</h2><div class="mini-list" style="margin-top:.8rem">${d.urgent.map((l) => mini(l.foodTitle, `${esc(l.quantityMeals)} meals · ${esc(l.distanceKm)} km`, `${timerBadge(l.useBefore)}<button class="btn btn-primary btn-sm" data-act="claim" data-id="${esc(l.id)}">Claim</button>`)).join('') || '<div class="empty">Nothing available right now.</div>'}</div></div></div>`;
   }
   tickCountdowns(); animateCounts(body);
-  if (['ngo', 'volunteer', 'admin'].includes(d.role)) loadNeedsPanel();
+  if (['donor', 'ngo', 'volunteer'].includes(d.role)) loadNeedsPanel();
 }
 
 /* ── Admin pages ── */

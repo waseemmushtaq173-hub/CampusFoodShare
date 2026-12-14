@@ -50,7 +50,7 @@ Object.assign(I18N.en, {
   ctaFind: 'Find food near me', ctaGive: 'Donate surplus food', availNow: 'Available now', seeAll: 'See all', statMeals: 'Meals shared', statKg: 'Food rescued', statNow: 'Available now',
   howTitle: 'How it works', how1t: 'Surplus is posted', how1d: 'A mess or canteen lists leftover food and how long it stays safe.', how2t: 'Matched nearby', how2d: 'The most urgent food closest to you shows first, ranked by distance and expiry.',
   how3t: 'Verified handover', how3d: 'An NGO claims it and a 4-digit PIN confirms the pickup.', langLabel: 'Language', helplines: 'Helplines and community kitchens', helplinesSub: 'Call these directly if you need a meal today.',
-  reqPrivacy: 'Your location and number are shared only with NGOs and volunteers who can help.', trackTitle: 'Your request', tr1: 'Request received', tr1d: 'NGOs and volunteers near you have been alerted.',
+  reqPrivacy: 'Your location and number are shared only with donors, NGOs and volunteers who can help.', trackTitle: 'Your request', tr1: 'Request received', tr1d: 'NGOs and volunteers near you have been alerted.',
   tr2: 'A helper is on the way', tr2d: 'Waiting for someone nearby to accept. This usually takes a few minutes.', tr3: 'Help has arrived', tr3d: 'We hope the meal helps. Thank you for using CampusFoodShare.',
   cancelReq: 'Cancel request', noReqYet: 'You have not asked for food yet.', accept: 'I will help', meanwhile: 'Free food near you in the meantime', cancelled: 'This request was cancelled.', helperComing: 'is coming to help you',
   directions: 'Directions', call: 'Call', noFoodNear: 'No free food is listed near you right now. You can ask for help below or call a helpline.', peopleWaiting: 'people waiting for food', seeThem: 'See all',
@@ -396,11 +396,34 @@ function requestCard(r) {
     <div class="need-main"><h3>${esc(r.people)} ${esc(r.people === 1 ? t('person') : t('people'))}</h3><div class="need-meta"><span class="pill">${ic('pin')}${esc(r.distanceKm.toFixed(2))} ${esc(t('km'))}</span><span class="pill">${ic('clock')}${esc(timeAgo(r.createdAt))}</span>${phone ? `<span class="pill">${ic('phone')}${esc(r.phone)}</span>` : ''}${accepted ? `<span class="badge badge-claimed">${esc(r.acceptedBy ? r.acceptedBy.name : '')}</span>` : '<span class="badge badge-posted">Open</span>'}</div></div>
     <div class="need-actions"><a class="big-btn call" target="_blank" rel="noopener" href="${nav}">${ic('navigation')}${esc(t('directions'))}</a>${phone ? `<a class="big-btn call" href="tel:${esc(phone)}">${ic('phone')}${esc(t('call'))}</a>` : ''}${act}</div></div>`;
 }
+/** The admin keeps the record of every request; donors, NGOs and volunteers are the ones who answer. */
+async function loadRequestRecords() {
+  const r = await api('/api/admin/records');
+  if (!r.ok) return;
+  $('requestsList').innerHTML = r.data.requests.map((q) => `<div class="need-card"><div class="need-emo">${ic('users')}</div>
+    <div class="need-main"><h3>${esc(q.recordNo)} · ${esc(q.name || 'No name')} · ${esc(q.people)} ${esc(q.people === 1 ? t('person') : t('people'))}</h3>
+      <div class="need-sub">${q.askedFor ? `Asked for ${esc(q.askedFor)}` : 'Asked for any food'}${q.address ? ` · ${esc(q.address)}` : ''}${q.note ? ` · ${esc(q.note)}` : ''}</div>
+      <div class="need-meta"><span class="pill">${ic('clock')}${esc(new Date(q.createdAt).toLocaleString())}</span>${q.phone ? `<span class="pill">${ic('phone')}${esc(q.phone)}</span>` : ''}<span class="pill"><b>${esc(q.status)}</b></span>${q.sentBy || q.acceptedBy ? `<span class="pill">${esc(q.sentBy || q.acceptedBy)}</span>` : ''}${q.liveLocation ? `<span class="pill">${ic('pin')}${esc(q.liveLocation)}</span>` : ''}</div></div></div>`).join('') || `<div class="big-note wait">${esc(t('noReq'))}</div>`;
+}
 async function loadRequests() {
+  if (currentUser && currentUser.role === 'admin') { const old = $('foodAsks'); if (old) old.innerHTML = ''; return loadRequestRecords(); }
+  showFoodAsks();
   const r = await api(`/api/requests?${locQuery()}`);
   if (!r.ok) return;
   $('requestsList').innerHTML = r.data.requests.map(requestCard).join('') || `<div class="big-note wait">${esc(t('noReq'))}</div>`;
 }
+/** Requests for one particular food (the donor's own, or any for NGOs and volunteers), with Accept and send. */
+function showFoodAsks() {
+  const box = $('foodAsks');
+  if (!box || !window.CFFood) return;
+  if (box.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  if (box.querySelector('[data-way].on')) return; // do not wipe a choice being made
+  const list = window.CFFood.waiting();
+  const mineToSend = window.CFFood.sending().map((s) => `<div class="fr-card"><div class="fr-state s-accepted">✅ Accepted</div><b>🙋 ${esc(s.name)}</b><span>${esc(s.food)}</span><a class="fr-btn" href="${esc(s.url)}">🗺️ Start or follow the delivery</a></div>`).join('');
+  const html = list.map(window.CFFood.incomingCard).join('') + mineToSend;
+  box.innerHTML = html ? `<div class="food-asks">${html}</div>` : '';
+}
+document.addEventListener('cffood:update', () => { if (currentUser && currentUser.role !== 'admin' && currentRoute() === 'requests') showFoodAsks(); });
 async function loadNeedsPanel() {
   const r = await api(`/api/requests?${locQuery()}`);
   const body = $('dashboardBody');

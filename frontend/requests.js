@@ -7,6 +7,8 @@
   let role = 'donor', user = null, board = [], food = [], general = [], shown = '';
   try { role = new URLSearchParams(location.search).get('role') || localStorage.getItem(KEY) || role; } catch (e) { /* ignore */ }
   const isHelper = () => user && ['ngo', 'volunteer', 'admin'].includes(user.role) && user.approval !== 'pending';
+  const isAdmin = () => user && user.role === 'admin';
+  const givesFood = () => user && ['donor', 'ngo', 'volunteer', 'admin'].includes(user.role) && user.approval !== 'pending';
   const when = (v) => (v ? new Date(v).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '');
   const signIn = (who) => `<a class="fr-btn" href="/app/?signin=1">🔑 Sign in as ${who}</a>`;
   const section = (title, body) => `<section><h2>${title}</h2><div class="rq-grid">${body}</div></section>`;
@@ -20,6 +22,8 @@
       ${q.trackUrl ? `<a class="fr-btn" href="${esc(q.trackUrl)}">🗺️ ${q.status === 'delivered' ? 'See the delivery' : 'Start or follow the delivery'}</a>` : ''}</div>`;
   }
   function answering() {
+    if (isAdmin()) return section(`🗂️ Record of all requests (${board.length})`, board.map(doneCard).join('') || empty('No requests yet.'))
+      + '<div class="rq-note">Admins keep the records. Donors, NGOs and volunteers accept the requests.</div>';
     const waiting = board.filter((q) => q.status === 'open');
     const done = board.filter((q) => q.status !== 'open');
     return section(`🔔 Waiting for your answer (${waiting.length})`, waiting.map(F.incomingCard).join('') || empty('Nobody is waiting right now. New requests appear here by themselves.'))
@@ -41,12 +45,12 @@
   function generalRequests() {
     return section(`🆘 People who need any food (${general.length})`, general.map((q) => `<div class="fr-card"><b>🙋 ${esc(q.name || 'Someone')} · ${esc(q.people)} ${q.people === 1 ? 'person' : 'people'}</b>
       <span>📍 ${esc(q.distanceKm)} km away${q.note ? ` · ${esc(q.note)}` : ''}</span>${q.phone ? `<a class="fr-btn soft" href="tel:${esc(tel(q.phone))}">📞 ${esc(q.phone)}</a>` : ''}
-      ${q.status === 'open' ? `<button type="button" class="fr-btn" data-help-any="${esc(q.id)}">🤝 I will help</button>` : '<div class="fr-state s-accepted">✅ Someone is helping</div>'}</div>`).join('') || empty('No open calls for help.'));
+      ${q.status === 'open' && !isAdmin() ? `<button type="button" class="fr-btn" data-help-any="${esc(q.id)}">🤝 I will help</button>` : q.status === 'open' ? '<div class="fr-state">⏳ Waiting</div>' : '<div class="fr-state s-accepted">✅ Someone is helping</div>'}</div>`).join('') || empty('No open calls for help.'));
   }
 
   function render(force) {
     document.querySelectorAll('[data-role]').forEach((b) => b.classList.toggle('on', b.dataset.role === role));
-    const count = { donor: board.filter((q) => q.status === 'open').length, needy: F.mine().length, ngo: isHelper() ? board.filter((q) => q.status === 'open').length + general.length : 0 };
+    const count = { donor: isAdmin() ? 0 : board.filter((q) => q.status === 'open').length, needy: F.mine().length, ngo: isHelper() ? board.filter((q) => q.status === 'open').length + general.length : 0 };
     count.volunteer = count.ngo;
     document.querySelectorAll('[data-role] em').forEach((el) => { const n = count[el.parentElement.dataset.role]; el.textContent = n; el.hidden = !n; });
     $('#rqWho').innerHTML = user ? `Signed in as <b>${esc(user.name)}</b> (${esc(user.role)})${user.approval === 'pending' ? ' · waiting for admin approval' : ''}` : '';
@@ -54,7 +58,7 @@
     if (role === 'needy') html = myRequests() + askFood();
     else if (role === 'donor') {
       const linked = F.donorKeys().length;
-      html = (!user && !linked ? `<div class="rq-note">To see requests for your food: open this page on the same phone or laptop you donated from, or ${signIn('donor')}</div>` : '') + answering();
+      html = (!user && !linked ? `<div class="rq-note">To see requests for your food: open this page on the same phone or laptop you donated from, or ${signIn('donor')}</div>` : '') + answering() + (givesFood() ? generalRequests() : '');
     } else if (!isHelper()) {
       html = `<div class="rq-note">Sign in to see who needs food and to answer them. ${signIn(role === 'ngo' ? 'NGO' : 'volunteer')}</div>` + (role === 'ngo' ? myRequests() + askFood() : '');
     } else html = answering() + generalRequests() + (role === 'ngo' ? myRequests() + askFood() : '');
@@ -79,7 +83,7 @@
     user = me.ok ? me.data.user : null;
     if (b.ok) board = b.data.requests;
     if (l.ok) food = l.data.listings.filter((x) => Date.parse(x.useBefore) > Date.now());
-    if (isHelper()) { const g = await api('/api/requests'); general = g.ok ? g.data.requests : []; } else general = [];
+    if (givesFood()) { const g = await api('/api/requests'); general = g.ok ? g.data.requests : []; } else general = [];
     render();
   }
   document.addEventListener('click', async (e) => {

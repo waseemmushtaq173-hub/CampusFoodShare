@@ -205,14 +205,13 @@ test('people in need can ask for food; only NGOs, volunteers and admins can see 
   const ok = await call('POST', '/api/requests', { people: 3, phone: '+91 98765 43210', lat: 12.9716, lng: 77.5946 });
   assert.equal(ok.status, 201);
   assert.equal((await call('GET', '/api/requests')).status, 401, 'guests cannot read requests');
-  assert.equal((await call('GET', '/api/requests', undefined, tok.donor)).status, 403);
+  assert.equal((await call('GET', '/api/requests', undefined, tok.donor)).status, 200, 'donors can see who needs food');
   const list = await call('GET', '/api/requests?lat=12.97&lng=77.59', undefined, tok.ngo);
   assert.equal(list.status, 200);
   const mine = list.data.requests.find((r) => r.id === ok.data.id);
   assert.ok(mine && typeof mine.distanceKm === 'number' && mine.people === 3);
   assert.ok(list.data.peopleWaiting >= 3);
-  assert.equal((await call('POST', `/api/requests/${ok.data.id}/help`, {}, tok.donor)).status, 403);
-  assert.equal((await call('POST', `/api/requests/${ok.data.id}/help`, {}, tok.ngo)).status, 200);
+    assert.equal((await call('POST', `/api/requests/${ok.data.id}/help`, {}, tok.ngo)).status, 200);
   assert.equal((await call('POST', `/api/requests/${ok.data.id}/help`, {}, tok.ngo)).status, 409);
   const after = await call('GET', '/api/requests', undefined, tok.ngo);
   assert.ok(!after.data.requests.some((r) => r.id === ok.data.id), 'helped requests leave the queue');
@@ -224,7 +223,7 @@ test('request lifecycle: received, accepted by a named helper, helped, plus canc
   const id = made.data.id;
   const view = async () => (await call('GET', `/api/requests/${id}`)).data.request;
   assert.equal((await view()).status, 'open');
-  assert.equal((await call('POST', `/api/requests/${id}/accept`, {}, tok.donor)).status, 403);
+  assert.equal((await call('POST', `/api/requests/${id}/accept`, {}, await signin('admin@campusfoodshare.org', 'admin123', 'admin'))).status, 403, 'the admin only keeps records');
   assert.equal((await call('POST', `/api/requests/${id}/accept`, {}, tok.vol)).status, 200);
   assert.equal((await call('POST', `/api/requests/${id}/accept`, {}, tok.ngo)).status, 409, 'only one helper can take a request');
   const accepted = await view();
@@ -816,6 +815,8 @@ test('a person can ask for a food, the donor sends it by vehicle, and their addr
   assert.ok(mine.trackUrl);
   const publicText = JSON.stringify([(await call('GET', '/api/listings')).data, (await call('GET', '/api/system/deliveries')).data, (await call('GET', '/api/dashboard')).data]);
   assert.ok(!publicText.includes('Temple Road') && !publicText.includes('9000011111') && !publicText.includes('Asha'), 'nothing private is public');
+  const adminView = (await call('GET', '/api/food-requests/board', undefined, await signin('admin@campusfoodshare.org', 'admin123', 'admin'))).data.requests.find((r) => r.id === reqId);
+  assert.ok(adminView && adminView.readOnly, 'the admin sees the record but cannot answer');
   const driverToken = new URL('http://x' + sent.data.trackUrl).searchParams.get('token');
   assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'on_the_way', token: driverToken })).status, 200);
   assert.equal((await call('GET', `/api/live/${id}`)).status, 404);
