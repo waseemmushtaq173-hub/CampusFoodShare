@@ -127,7 +127,10 @@
   /* ── the donor ── */
   const WAYS = [['self', '🚶', 'I will bring it'], ['Bike', '🏍️', 'Bike'], ['Auto', '🛺', 'Auto'], ['Car', '🚗', 'Car'], ['Van', '🚐', 'Van']];
   function showIncoming() {
-    open('People asking for your food', incoming.map((q) => `<div class="fr-card" data-req="${esc(q.id)}" data-listing="${esc(q.listingId)}">
+    open('People asking for your food', (incoming.map(incomingCard).join('') || '<p>Nobody is waiting right now.</p>') + '<a class="fr-btn soft big" href="/requests.html">📋 Open the dashboard</a>');
+  }
+  function incomingCard(q) {
+    return `<div class="fr-card" data-req="${esc(q.id)}" data-listing="${esc(q.listingId)}">
         <b>🙋 ${esc(q.name)} · ${esc(q.people)} ${q.people === 1 ? 'person' : 'people'}</b>
         <span>wants “${esc(q.foodTitle)}” from ${esc(q.donorName)}</span>
         <span>📍 ${esc(q.address)} · ${esc(q.distanceKm)} km</span>${q.note ? `<span>💬 ${esc(q.note)}</span>` : ''}
@@ -136,8 +139,8 @@
         <div class="fr-ways">${WAYS.map(([v, ico, l]) => `<button type="button" data-way="${v}"><i>${ico}</i>${l}</button>`).join('')}</div>
         <div class="fr-driver" hidden><input name="driverName" placeholder="Driver name (optional)" maxlength="60" /><input name="driverPhone" placeholder="Driver phone (optional)" inputmode="tel" /><input name="vehicleNumber" placeholder="Vehicle number (optional)" maxlength="20" /></div>
         <p class="fr-err" hidden></p>
-        <div class="fr-row"><button type="button" class="fr-btn" data-fr="send" disabled>✅ Send food</button><button type="button" class="fr-btn soft" data-fr="decline">Cannot send</button></div>
-      </div>`).join('') || '<p>Nobody is waiting right now.</p>');
+        <div class="fr-row"><button type="button" class="fr-btn" data-fr="send" disabled>✅ Accept and send</button><button type="button" class="fr-btn soft" data-fr="decline">Cannot send</button></div>
+      </div>`;
   }
   async function answer(btn, action) {
     const card = btn.closest('[data-req]'), err = card.querySelector('.fr-err');
@@ -175,7 +178,7 @@
       const lat = Number(ask.dataset.lat), lng = Number(ask.dataset.lng);
       return askForm(ask.dataset.askFood, ask.dataset.title || 'This food', ask.dataset.lat && Number.isFinite(lat) ? { lat, lng } : null);
     }
-    const way = e.target.closest('.fr-modal [data-way]');
+    const way = e.target.closest('[data-way]');
     if (way) {
       const card = way.closest('[data-req]');
       card.querySelectorAll('[data-way]').forEach((b) => b.classList.toggle('on', b === way));
@@ -229,7 +232,9 @@
     dock.innerHTML = (incoming.length ? `<button type="button" class="fr-pill alert" data-fr="incoming">🔔 ${incoming.length} ${incoming.length === 1 ? 'person is' : 'people are'} asking for food</button>` : '')
       + (sending().length ? '<button type="button" class="fr-pill" data-fr="sending">📦 Food you are sending</button>' : '')
       + (latest ? `<button type="button" class="fr-pill" data-fr="mine">${(STATE[stateOf(latest)] || STATE.open).join(' ')}</button>` : '');
+    document.dispatchEvent(new CustomEvent('cffood:update'));
   }
+  window.CFFood = { api, donorKeys, incomingCard, esc, tel, STATE, stateOf, mine: () => mine, refresh };
   refresh();
   // keeps checking in a background tab too, so the notification still arrives there
   setInterval(refresh, 5000);

@@ -78,6 +78,28 @@ module.exports = function registerFoodRequestRoutes(app, { readDb, writeDb, sha,
     res.json({ requests: out });
   });
 
+  // the dashboard: every request this caller may answer, including the ones already accepted or declined
+  app.get('/api/food-requests/board', (req, res) => {
+    const db = readDb();
+    const owned = new Map(String(req.query.donations || '').split(',').filter(Boolean).slice(0, 20).map((s) => s.split('.')));
+    const u = req.user;
+    const out = (db.requests || []).filter((r) => r.listingId).map((r) => {
+      const l = (db.listings || []).find((x) => x.id === r.listingId);
+      if (!l || !canAnswer(db, req, l, owned.get(l.id))) return null;
+      const status = statusOf(db, r);
+      const mineToFollow = u && (u.role === USER_ROLES.ADMIN || l.donorId === u.id || r.answeredById === u.id);
+      const byLink = owned.has(l.id) && canAnswer(db, { user: null }, l, owned.get(l.id));
+      return {
+        id: r.id, listingId: l.id, status, foodTitle: l.foodTitle, donorName: l.donorName, name: r.name, phone: r.phone, address: r.address, note: r.note, people: r.people,
+        createdAt: r.createdAt, answeredAt: r.acceptedAt || r.declinedAt || '',
+        distanceKm: Number(calculateHaversineDistance(l.location.lat, l.location.lng, r.lat, r.lng).toFixed(1)),
+        onTheWay: !!(l.delivery && l.delivery.status === 'on_the_way'),
+        trackUrl: ['accepted', 'delivered'].includes(status) && r.trackToken && (mineToFollow || byLink) ? `/track.html?id=${encodeURIComponent(l.id)}&token=${r.trackToken}` : null,
+      };
+    }).filter(Boolean).slice(0, 50);
+    res.json({ requests: out });
+  });
+
   app.get('/api/food-requests/:id', (req, res) => {
     const db = readDb();
     const r = (db.requests || []).find((x) => x.id === req.params.id && x.listingId);
@@ -110,6 +132,7 @@ module.exports = function registerFoodRequestRoutes(app, { readDb, writeDb, sha,
     l.claimedBy = { ngoName: r.name, volunteerName: t.driverName || l.donorName, volunteerPhone: t.driverPhone || l.donorPhone || '', claimedAt: now, collectedAt: null, handoverCode: String(crypto.randomInt(1000, 10000)) };
     r.status = 'accepted'; r.acceptedAt = now;
     r.acceptedBy = { name: l.donorName, org: '', phone: l.donorPhone || '' };
+    r.answeredById = req.user ? req.user.id : '';
     // the person who asked can watch their delivery and confirm it arrived, using the same private key
     db.receiverKeys = [{ listingId: l.id, h: r.keyHash }, ...(db.receiverKeys || [])].slice(0, 500);
     // anyone else who asked for this food is told it has gone
@@ -118,6 +141,7 @@ module.exports = function registerFoodRequestRoutes(app, { readDb, writeDb, sha,
     const driverToken = crypto.randomBytes(8).toString('hex');
     db.tracking = [{ listingId: l.id, h: sha(driverToken), createdAt: now }, ...(db.tracking || [])].slice(0, 500);
     addNotification(db, { type: 'DELIVERY', title: 'Food is being sent', message: `${l.donorName} is sending "${l.foodTitle}" to someone who asked for it.`, audience: l.donorId && l.donorId !== 'guest' ? [l.donorId] : [] });
+    r.trackToken = driverToken;
     writeDb(db);
     res.json({ message: 'Great. The person has been told the food is coming.', trackUrl: `/track.html?id=${encodeURIComponent(l.id)}&token=${driverToken}` });
   });

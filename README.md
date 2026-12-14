@@ -185,3 +185,5 @@ A person in need taps **Request this food** on any listing (no account needed) a
 Open the project folder in VS Code and allow automatic tasks when it asks (or run `npm run watch:data`). Every 5 seconds `backend/data/live-data.md` (readable tables; press Ctrl+Shift+V) and `backend/data/records.json` are updated from the live website. These files are never uploaded to GitHub.
 
 **Which file is which (on your own PC):** `records.json`, `deliveries.json` and `live-data.md` in `backend/data/` are copies of the live website. `db.json`, `local-records.json` and `local-deliveries.json` hold only what was entered on this computer's own server.
+
+**Requests Dashboard** (`/requests.html`): one page for donors (accept or decline and follow the delivery), people who need food (ask and follow), NGOs and volunteers (answer requests and calls for help). Each person only sees what they are allowed to.

@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Requests Dashboard | CampusFoodShare</title>
+  <link rel="stylesheet" href="/theme.css" />
+  <link rel="stylesheet" href="/foodrequest.css" />
+  <link rel="stylesheet" href="/requests.css" />
+  <script src="/config.js"></script>
+</head>
+<body class="rq">
+  <header class="rq-top"><a href="/" class="rq-brand">CampusFood<span>Share</span></a><nav><a href="/">Website</a><a href="/app/">Platform</a></nav></header>
+  <main class="rq-main">
+    <h1>📋 Requests Dashboard</h1>
+    <p class="rq-sub">Who are you? Tap your picture.</p>
+    <div class="rq-roles">
+      <button type="button" data-role="donor"><i>🍲</i><b>Donor</b><span>Accept and send food</span><em hidden></em></button>
+      <button type="button" data-role="needy"><i>🙏</i><b>I need food</b><span>Ask and follow</span><em hidden></em></button>
+      <button type="button" data-role="ngo"><i>🏠</i><b>NGO / Ashram</b><span>Answer or ask</span><em hidden></em></button>
+      <button type="button" data-role="volunteer"><i>🚴</i><b>Volunteer</b><span>Help deliver</span><em hidden></em></button>
+    </div>
+    <p id="rqWho" class="rq-who"></p>
+    <div id="rqBody"></div>
+  </main>
+  <script src="/foodrequest.js"></script>
+  <script src="/requests.js"></script>
+</body>
+</html>

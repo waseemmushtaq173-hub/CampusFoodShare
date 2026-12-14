@@ -806,6 +806,10 @@ test('a person can ask for a food, the donor sends it by vehicle, and their addr
   assert.equal((await call('POST', `/api/food-requests/${reqId}/send`, { transport: { mode: 'self' } })).status, 404, 'strangers cannot send');
   const sent = await call('POST', `/api/food-requests/${reqId}/send`, { transport: { mode: 'vehicle', vehicleType: 'Auto', driverName: 'Ravi', driverPhone: '9000022222' } }, donor);
   assert.equal(sent.status, 200);
+  const board = (await call('GET', '/api/food-requests/board', undefined, donor)).data.requests.find((r) => r.id === reqId);
+  assert.equal(board.status, 'accepted');
+  assert.ok(board.trackUrl, 'the donor can reopen the delivery from the dashboard');
+  assert.equal((await call('GET', '/api/food-requests/board')).data.requests.length, 0, 'strangers see an empty dashboard');
   const mine = (await call('GET', `/api/food-requests/${reqId}?key=${key}`)).data.request;
   assert.equal(mine.status, 'accepted');
   assert.equal(mine.transport.vehicleType, 'Auto');
