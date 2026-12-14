@@ -121,7 +121,9 @@
       const phone = (t && t.driverPhone) || m.donorPhone;
       return `<div class="fr-card"><div class="fr-state s-${esc(stateOf(m))}">${ico} ${label}</div><b>${esc(m.foodTitle)}</b><span>from ${esc(m.donorName)}${how ? ` · ${esc(how)}` : ''}</span>
         <div class="fr-row">${m.trackUrl ? `<a class="fr-btn" href="${esc(m.trackUrl)}">🗺️ ${stateOf(m) === 'on_the_way' ? 'See live location' : 'Watch it on the map'}</a>` : ''}${phone ? `<a class="fr-btn soft" href="tel:${esc(tel(phone))}">📞 ${esc(phone)}</a>` : ''}</div></div>`;
-    }).join('') || '<p>No requests yet.</p>');
+    }).join('') + (mine.some((m) => m.status === 'open') ? '<p class="fr-small">The donor has not answered yet. This changes by itself when they accept.</p>' : '')
+      || '<p>No requests yet.</p>');
+    modal.querySelector('.fr-box').insertAdjacentHTML('beforeend', '<a class="fr-btn soft big" href="/requests.html">📋 Open Requests Dashboard</a>');
   }
 
   /* ── the donor ── */
