@@ -75,13 +75,17 @@ const sweepFresh = () => { ensureFreshDemo(); return sweepExpiredListings(); };
 // ---------- sessions (token -> userId) ----------
 const SESSION_TTL = 30 * 24 * 3600000;
 const sha = (t) => crypto.createHash('sha256').update(String(t)).digest('hex');
+/* The main admin's password is set with ADMIN_PASSWORD in the server's settings. The sample password
+   in the public code then stops working, and old admin sessions are signed out. */
+const adminSecret = (u) => (u && u.id === 'usr-admin-1' ? process.env.ADMIN_PASSWORD || '' : '');
+
 /** Sessions are stored (hashed) in the database, so people stay signed in across server restarts. */
 function createSession(userId) {
   const token = crypto.randomBytes(24).toString('hex');
   const db = readDb();
   db.sessions = (db.sessions || []).filter((x) => x.exp > Date.now());
-  db.sessions.push({ h: sha(token), userId, exp: Date.now() + SESSION_TTL });
   const who = (db.users || []).find((u) => u.id === userId);
+  db.sessions.push({ h: sha(token), userId, exp: Date.now() + SESSION_TTL, ...(adminSecret(who) ? { p: sha(adminSecret(who)) } : {}) });
   if (who) who.lastSignInAt = new Date().toISOString();
   writeDb(db);
   return token;
@@ -96,7 +100,7 @@ function attachUser(req, res, next) {
     const h = sha(token);
     const sess = (db.sessions || []).find((x) => x.h === h && x.exp > Date.now());
     const user = sess && (db.users || []).find((u) => u.id === sess.userId);
-    if (user && !user.suspended && user.approval !== 'rejected') {
+    if (user && !user.suspended && user.approval !== 'rejected' && (!adminSecret(user) || sess.p === sha(adminSecret(user)))) {
       req.user = user;
       req.token = token;
     }
@@ -141,6 +145,12 @@ function requireRole(...roles) {
     }
     next();
   };
+}
+
+/** For pages with people's phone numbers and places: a sign-up must be approved first. */
+function approvedOnly(req, res, next) {
+  if (req.user.approval === 'pending') return res.status(403).json({ error: 'Your account is waiting for admin approval.', code: 'PENDING_APPROVAL' });
+  next();
 }
 
 // ---------- real-time updates (Server-Sent Events) ----------
@@ -207,6 +217,8 @@ app.post('/api/auth/signup', (req, res) => {
   if (String(password).length < 6) return res.status(400).json({ error: 'Password must be at least 6 characters' });
   const db = readDb();
   if (db.users.find((u) => u.email === cleanEmail)) return res.status(409).json({ error: 'Email already registered' });
+  if (overLimit(signupHits, req.ip || 'unknown', 10)) return res.status(429).json({ error: 'Too many new accounts from this device. Please try again later.' });
+  record(signupHits, req.ip || 'unknown');
   const user = {
     id: newId('usr'),
     name: String(name).trim(),
@@ -238,7 +250,8 @@ app.post('/api/auth/signin', (req, res) => {
   }
   const db = readDb();
   const user = db.users.find((u) => u.email === key);
-  if (!user || !verifyPassword(password, user.password)) {
+  const right = user && (adminSecret(user) ? sha(password) === sha(adminSecret(user)) : verifyPassword(password, user.password));
+  if (!right) {
     const n = failed && failed.until > Date.now() ? failed.n + 1 : 1;
     failedLogins.set(key, { n, until: Date.now() + 10 * 60000 });
     return res.status(401).json({ error: 'Invalid email or password' });
@@ -285,8 +298,8 @@ app.post('/api/auth/forgot', (req, res) => {
   db.resets = (db.resets || []).filter((r) => r.email !== email && r.exp > now);
   db.resets.push({ email, h: sha(code), exp: now + 15 * 60000, tries: 0 });
   writeDb(db);
-  // Email delivery is on hold. In demo mode the code is shown on screen; otherwise it is written to the server log.
-  if (isDemoData(db) || process.env.SHOW_RESET_CODE === '1') return res.json({ ...generic, demoCode: code });
+  // Email delivery is not set up. The code is never shown on screen (anyone could take over an account that way).
+  if (process.env.SHOW_RESET_CODE === '1') return res.json({ ...generic, demoCode: code });
   console.log(`[password reset] code for ${email}: ${code}`);
   res.json(generic);
 });
@@ -314,6 +327,7 @@ app.post('/api/auth/reset', (req, res) => {
 app.post('/api/auth/password', (req, res) => {
   if (!req.user) return res.status(401).json({ error: 'Please sign in to continue' });
   const { current, password } = req.body || {};
+  if (adminSecret(req.user)) return res.status(400).json({ error: 'The admin password is set in the server settings (ADMIN_PASSWORD).' });
   if (!current || !password) return res.status(400).json({ error: 'Current and new password are required' });
   if (String(password).length < 6) return res.status(400).json({ error: 'New password must be at least 6 characters' });
   const db = readDb();
@@ -375,6 +389,8 @@ app.get('/api/listings', (req, res) => {
   let filtered = db.listings || [];
   if (status) filtered = filtered.filter((i) => i.status === status);
   else if (includeExpired !== 'true') filtered = filtered.filter((i) => i.status !== LISTING_STATUS.EXPIRED);
+  // food that is waiting for, or failed, the admin's check is shown only to the admin
+  if (!req.user || req.user.role !== USER_ROLES.ADMIN) filtered = filtered.filter((i) => !notCleared(i));
   if (foodType) filtered = filtered.filter((i) => i.foodType === foodType);
   if (search && String(search).trim() !== '') {
     const q = String(search).toLowerCase().trim();
@@ -631,7 +647,7 @@ app.post('/api/location', requireRole(USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER
 });
 
 /** Live positions of volunteers on claimed pickups. Only the donor, the claimant and admins can see them. */
-app.get('/api/locations', requireRole(USER_ROLES.ADMIN, USER_ROLES.DONOR, USER_ROLES.NGO, USER_ROLES.VOLUNTEER), (req, res) => {
+app.get('/api/locations', requireRole(USER_ROLES.ADMIN, USER_ROLES.DONOR, USER_ROLES.NGO, USER_ROLES.VOLUNTEER), approvedOnly, (req, res) => {
   const db = readDb();
   const fresh = Date.now() - 10 * 60000;
   const out = [];
@@ -692,7 +708,7 @@ app.post('/api/requests', (req, res) => {
   res.status(201).json({ message: 'Request received', id: request.id });
 });
 
-app.get('/api/requests', requireRole(USER_ROLES.DONOR, USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), (req, res) => {
+app.get('/api/requests', requireRole(USER_ROLES.DONOR, USER_ROLES.NGO, USER_ROLES.VOLUNTEER, USER_ROLES.ADMIN), approvedOnly, (req, res) => {
   const lat = parseFloat(req.query.lat) || 12.9716;
   const lng = parseFloat(req.query.lng) || 77.5946;
   const open = (readDb().requests || [])
@@ -749,6 +765,7 @@ app.post('/api/admin/start-fresh', requireRole(USER_ROLES.ADMIN), (req, res) => 
 // ---------- public website: donate without an account, track it, contact us ----------
 const donationHits = new Map();
 const contactHits = new Map();
+const signupHits = new Map();
 const attemptHits = new Map();
 const recent = (map, ip) => (map.get(ip) || []).filter((t) => Date.now() - t < 3600000);
 const overLimit = (map, ip, max) => recent(map, ip).length >= max;
@@ -756,6 +773,8 @@ const record = (map, ip) => { map.set(ip, [...recent(map, ip), Date.now()]); };
 // Successful submissions are limited strictly; failed attempts only loosely, so a typo never locks a real donor out.
 const tooMany = (map, ip, max) => overLimit(map, ip, max) || (record(attemptHits, ip), overLimit(attemptHits, ip, 60));
 const ALL_CHECKS = FOOD_SAFETY_CHECKLIST.map((c) => c.id);
+const reviewGuests = () => process.env.REVIEW_GUEST_DONATIONS !== 'off';
+const notCleared = (l) => l.status === LISTING_STATUS.REVIEW || l.status === LISTING_STATUS.REJECTED;
 const publicDonation = (l, withPin) => ({
   id: l.id, foodTitle: l.foodTitle, foodType: l.foodType, quantityMeals: l.quantityMeals, status: l.status, useBefore: l.useBefore, createdAt: l.createdAt,
   address: l.location.address, notes: l.notes || '', targetOrgName: l.targetOrgName || null, targetOrgCustom: l.targetOrgCustom || null, transport: l.transport || null, delivery: l.delivery ? { status: l.delivery.status, distanceKm: l.delivery.distanceKm, etaAt: l.delivery.etaAt, departedAt: l.delivery.departedAt || null, deliveredAt: l.delivery.deliveredAt || null } : null,
@@ -807,7 +826,7 @@ app.post('/api/public/donations', (req, res) => {
     foodTitle: String(b.foodTitle).trim(), foodType: b.foodType, quantityMeals: meals,
     weightKg: kgIn || (Number(b.weightKg) > 0 ? Number(b.weightKg) : Number((meals * KG_PER_MEAL).toFixed(1))),
     aiFreshnessScore: analyzeFoodFreshness({ foodTitle: b.foodTitle, hoursSinceCooked: 1 }).freshnessScore, aiFreshnessStatus: 'Estimated from the dish',
-    preparedAt: new Date().toISOString(), useBefore: new Date(b.useBefore).toISOString(), status: LISTING_STATUS.POSTED,
+    preparedAt: new Date().toISOString(), useBefore: new Date(b.useBefore).toISOString(), status: reviewGuests() ? LISTING_STATUS.REVIEW : LISTING_STATUS.POSTED,
     safetyChecklistConfirmed: true, checklistItems: ALL_CHECKS,
     location: { address: String(b.address).trim().slice(0, 140), lat, lng, approximate: !hasPoint },
     notes: b.notes ? String(b.notes).trim().slice(0, 300) : '', source: 'public-form', donorVerified: false, ...tgt.fields, ...tr.fields, ...deliveryFields(db, tgt, { lat, lng }, tr),
@@ -815,10 +834,13 @@ app.post('/api/public/donations', (req, res) => {
   };
   db.listings.unshift(listing);
   db.tracking = [{ listingId: id, h: sha(token), createdAt: listing.createdAt }, ...(db.tracking || [])].slice(0, 500);
-  addNotification(db, { type: 'NEW_LISTING', title: 'New Surplus Food Posted', message: `${listing.donorName} (website) posted ${meals} ${listing.foodType} meals ("${listing.foodTitle}").` });
-  notifyTarget(db, listing);
+  const held = listing.status === LISTING_STATUS.REVIEW;
+  addNotification(db, held
+    ? { type: 'NEW_LISTING', title: 'Donation to approve', message: `${listing.donorName} (no account) wants to give ${meals} meals ("${listing.foodTitle}"). Open the admin Overview to approve or reject.`, channel: 'Audit Log' }
+    : { type: 'NEW_LISTING', title: 'New Surplus Food Posted', message: `${listing.donorName} (website) posted ${meals} ${listing.foodType} meals ("${listing.foodTitle}").` });
+  if (!held) notifyTarget(db, listing);
   writeDb(db);
-  res.status(201).json({ message: 'Your food has been posted. NGOs and volunteers nearby can now claim it.', id, token, approximateLocation: !hasPoint, targetOrgName: listing.targetOrgName || null, delivery: listing.delivery || null, notified: !!listing.targetOrgName, ashramPhone: listing.targetOrgCustom ? listing.targetOrgCustom.phone : null });
+  res.status(201).json({ message: held ? 'Thank you. An admin will check your food first, then NGOs and volunteers can see it.' : 'Your food has been posted. NGOs and volunteers nearby can now claim it.', waitingForAdmin: held, id, token, approximateLocation: !hasPoint, targetOrgName: listing.targetOrgName || null, delivery: listing.delivery || null, notified: !!listing.targetOrgName, ashramPhone: listing.targetOrgCustom ? listing.targetOrgCustom.phone : null });
 });
 
 app.get('/api/public/donations/:id', (req, res) => {
@@ -836,7 +858,7 @@ app.post('/api/public/donations/:id/withdraw', (req, res) => {
   const db = readDb();
   const l = trackedListing(db, req.params.id, (req.body || {}).token);
   if (!l) return res.status(404).json({ error: 'Donation not found' });
-  if (l.status !== LISTING_STATUS.POSTED) return res.status(409).json({ error: 'Only unclaimed food can be withdrawn' });
+  if (![LISTING_STATUS.POSTED, LISTING_STATUS.REVIEW].includes(l.status)) return res.status(409).json({ error: 'Only unclaimed food can be withdrawn' });
   db.listings = db.listings.filter((x) => x.id !== l.id);
   addNotification(db, { type: 'WITHDRAWN', title: 'Listing Withdrawn', message: `"${l.foodTitle}" from ${l.donorName} was withdrawn by the donor.` });
   writeDb(db);
@@ -956,6 +978,32 @@ app.post('/api/requests/:id/help', requireRole(USER_ROLES.DONOR, USER_ROLES.NGO,
 });
 
 // ---------- admin ----------
+/** Everything that is waiting for the admin's yes or no. */
+app.get('/api/admin/approvals', requireRole(USER_ROLES.ADMIN), (req, res) => {
+  const db = readDb();
+  res.json({
+    users: (db.users || []).filter((u) => u.approval === 'pending').map(publicUser),
+    donations: (db.listings || []).filter((l) => l.status === LISTING_STATUS.REVIEW && new Date(l.useBefore).getTime() > Date.now())
+      .map((l) => ({ id: l.id, donorName: l.donorName, donorPhone: l.donorPhone, foodTitle: l.foodTitle, quantityMeals: l.quantityMeals, address: l.location.address, createdAt: l.createdAt })),
+  });
+});
+
+app.post('/api/admin/donations/:id/review', requireRole(USER_ROLES.ADMIN), (req, res) => {
+  const { decision } = req.body || {};
+  if (!['approve', 'reject'].includes(decision)) return res.status(400).json({ error: 'decision must be approve or reject' });
+  const db = readDb();
+  const l = findListing(db, req.params.id);
+  if (!l) return res.status(404).json({ error: 'Donation not found' });
+  if (l.status !== LISTING_STATUS.REVIEW) return res.status(409).json({ error: 'This donation has already been checked' });
+  if (decision === 'approve' && new Date(l.useBefore).getTime() <= Date.now()) return res.status(409).json({ error: 'The pickup time has already passed' });
+  l.status = decision === 'approve' ? LISTING_STATUS.POSTED : LISTING_STATUS.REJECTED;
+  l.reviewedBy = req.user.name; l.reviewedAt = new Date().toISOString();
+  addNotification(db, { type: 'ADMIN_ACTION', title: decision === 'approve' ? 'Donation approved' : 'Donation rejected', message: `${req.user.name} ${decision === 'approve' ? 'approved' : 'rejected'} "${l.foodTitle}" from ${l.donorName}.`, channel: 'Audit Log' });
+  if (decision === 'approve') notifyTarget(db, l);
+  writeDb(db);
+  res.json({ status: l.status });
+});
+
 app.get('/api/admin/users', requireRole(USER_ROLES.ADMIN), (req, res) => {
   res.json({ users: (readDb().users || []).map(publicUser) });
 });

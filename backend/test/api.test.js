@@ -29,7 +29,7 @@ const listing = (over = {}) => ({
 });
 
 before(async () => {
-  server = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: String(PORT), DB_FILE_PATH: DB, DEMO_MODE: 'off' }, cwd: path.join(__dirname, '..'), stdio: 'ignore' });
+  server = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: String(PORT), DB_FILE_PATH: DB, DEMO_MODE: 'off', REVIEW_GUEST_DONATIONS: 'off', ADMIN_PASSWORD: '' }, cwd: path.join(__dirname, '..'), stdio: 'ignore' });
   for (let i = 0; i < 50; i++) {
     try { if ((await fetch(`${BASE}/api/checklist`)).ok) break; } catch (e) { /* not up yet */ }
     await new Promise((r) => setTimeout(r, 200));
@@ -273,7 +273,7 @@ test('stale demo data refreshes itself and keeps accounts people created', async
 
 /* ---- helpers for tests that need their own server / database ---- */
 async function bootServer(port, dbFile, env = {}) {
-  const proc = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: String(port), DB_FILE_PATH: dbFile, ...env }, cwd: path.join(__dirname, '..'), stdio: 'ignore' });
+  const proc = spawn(process.execPath, ['server.js'], { env: { ...process.env, PORT: String(port), DB_FILE_PATH: dbFile, REVIEW_GUEST_DONATIONS: 'off', ADMIN_PASSWORD: '', ...env }, cwd: path.join(__dirname, '..'), stdio: 'ignore' });
   const base = `http://localhost:${port}`;
   for (let i = 0; i < 60; i++) { try { if ((await fetch(`${base}/api/checklist`)).ok) break; } catch (e) { /* starting */ } await new Promise((r) => setTimeout(r, 200)); }
   const api = async (m, u, body, token) => {
@@ -829,4 +829,32 @@ test('a person can ask for a food, the donor sends it by vehicle, and their addr
   assert.equal((await call('GET', `/api/delivery/${id}?token=${key}`)).data.delivery.who, 'ashram');
   assert.equal((await call('POST', `/api/delivery/${id}/stage`, { stage: 'delivered', token: key })).status, 200);
   assert.equal((await call('GET', `/api/food-requests/${reqId}?key=${key}`)).data.request.status, 'delivered');
+});
+
+test('scammers: guest food waits for the admin, pending accounts see no one, the admin password comes from settings', async () => {
+  const file = path.join(require('node:os').tmpdir(), `cfs-secure-${process.pid}.json`);
+  try { fs.unlinkSync(file); } catch (e) { /* none */ }
+  const srv = await bootServer(PORT + 21, file, { DEMO_MODE: 'off', REVIEW_GUEST_DONATIONS: 'on', ADMIN_PASSWORD: 'only-in-settings-1' });
+  try {
+    const A = 'admin@campusfoodshare.org';
+    assert.equal((await srv.api('POST', '/api/auth/signin', { email: A, password: 'admin123' })).status, 401, 'the public sample password stops working');
+    const admin = (await srv.api('POST', '/api/auth/signin', { email: A, password: 'only-in-settings-1' })).data.token;
+    assert.ok(admin);
+    assert.equal((await srv.api('POST', '/api/auth/forgot', { email: A })).data.demoCode, undefined, 'no reset code on screen');
+
+    const gift = (await srv.api('POST', '/api/public/donations', guestDonation({ foodTitle: 'Unchecked rice' }))).data;
+    assert.equal(gift.waitingForAdmin, true);
+    const seen = async (token) => (await srv.api('GET', '/api/listings', undefined, token)).data.listings.some((l) => l.id === gift.id);
+    assert.equal(await seen(), false, 'hidden until approved');
+    assert.equal((await srv.api('GET', '/api/admin/approvals', undefined, admin)).data.donations.length, 1);
+    assert.equal((await srv.api('POST', `/api/admin/donations/${gift.id}/review`, { decision: 'approve' })).status, 401, 'only the admin decides');
+    assert.equal((await srv.api('POST', `/api/admin/donations/${gift.id}/review`, { decision: 'approve' }, admin)).status, 200);
+    assert.equal(await seen(), true);
+
+    const bad = (await srv.api('POST', '/api/public/donations', guestDonation({ foodTitle: 'Fake food' }))).data;
+    assert.equal((await srv.api('POST', `/api/admin/donations/${bad.id}/review`, { decision: 'reject' }, admin)).data.status, 'rejected');
+
+    const nu = (await srv.api('POST', '/api/auth/signup', { name: 'Stranger', email: 'stranger@example.com', password: 'secret12', role: 'donor' })).data.token;
+    assert.equal((await srv.api('GET', '/api/requests', undefined, nu)).status, 403, 'no phone numbers before approval');
+  } finally { await srv.stop(); try { fs.unlinkSync(file); } catch (e) { /* ignore */ } }
 });

@@ -6,6 +6,7 @@
  * Add  --write  to also push a real donation through the full chain (donate, volunteer claims, delivery, live map,
  * stored records) and remove it again.  Optional: BASE_URL (default the Render site, or http://localhost:3000).
  */
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const BASE = (process.env.BASE_URL || 'https://campusfoodshare.onrender.com').replace(/\/+$/, '');
 const WRITE = process.argv.includes('--write');
 let passed = 0, failed = 0;
@@ -25,7 +26,7 @@ const call = async (method, url, body, token) => {
   ok('backend answers', status.status === 200, status.status === 200 ? `up ${status.data.uptimeSeconds}s` : '');
   for (const p of ['/api/impact', '/api/listings?status=posted', '/api/organizations', '/api/live', '/api/system/deliveries']) ok(`api ${p}`, (await call('GET', p)).status === 200);
   const tok = {};
-  for (const [r, p] of [['admin', 'admin123'], ['donor', 'donor123'], ['ngo', 'ngo123'], ['volunteer', 'vol123']]) { const s = await call('POST', '/api/auth/signin', { email: `${r}@campusfoodshare.org`, password: p, role: r }); tok[r] = s.data.token; ok(`sign in as ${r}`, s.status === 200 && !!s.data.token); }
+  for (const [r, p] of [['admin', process.env.ADMIN_PASSWORD || 'admin123'], ['donor', 'donor123'], ['ngo', 'ngo123'], ['volunteer', 'vol123']]) { const s = await call('POST', '/api/auth/signin', { email: `${r}@campusfoodshare.org`, password: p, role: r }); tok[r] = s.data.token; ok(`sign in as ${r}`, s.status === 200 && !!s.data.token); }
   const m = await call('GET', '/api/match?kg=50&foodType=Veg'); ok('50 kg match finds an ashram', m.status === 200 && m.data.matches.length > 0);
   const route = await call('GET', '/api/geo/route?from=12.97,77.59&to=12.90,77.60'); ok('road route', route.status === 200 && route.data.coords.length > 1, route.data.real ? 'real roads' : 'straight-line fallback');
   const search = await call('GET', '/api/geo/search?q=Hosur%20Road%20Bengaluru'); ok('address search', search.status === 200 && search.data.found === true);

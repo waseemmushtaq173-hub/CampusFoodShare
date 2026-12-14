@@ -416,15 +416,15 @@
     if (d.id) {
       store([{ id: d.id, token: d.token, title: body.foodTitle, at: Date.now() }, ...saved().filter((x) => x.id !== d.id)]);
       const link = `${location.origin}/?track=${d.id}.${d.token}`;
-      $('#donation-success').innerHTML = `<div class="success-mark">✓</div><h3>Thank you! Your food is live.</h3>
-        <p>${esc(d.message)} It is already visible in <b>Available food nearby</b>.</p>${d.targetOrgName ? `<p><b>${esc(d.targetOrgName)}</b> has been notified${d.ashramPhone ? '. It is not on the platform yet, so our team will phone them. You can also call them on <a href="tel:' + esc(d.ashramPhone) + '">' + esc(d.ashramPhone) + '</a>' : ' on the platform'}.</p>` : ''}${d.approximateLocation ? '<p class="soft">Your pickup is shown near the campus centre. Add details in your tracking page or call a team if the spot is hard to find.</p>' : ''}
+      $('#donation-success').innerHTML = `<div class="success-mark">✓</div><h3>${d.waitingForAdmin ? 'Thank you! Waiting for the admin check.' : 'Thank you! Your food is live.'}</h3>
+        <p>${esc(d.message)}${d.waitingForAdmin ? '' : ' It is already visible in <b>Available food nearby</b>.'}</p>${d.targetOrgName ? `<p><b>${esc(d.targetOrgName)}</b> has been notified${d.ashramPhone ? '. It is not on the platform yet, so our team will phone them. You can also call them on <a href="tel:' + esc(d.ashramPhone) + '">' + esc(d.ashramPhone) + '</a>' : ' on the platform'}.</p>` : ''}${d.approximateLocation ? '<p class="soft">Your pickup is shown near the campus centre. Add details in your tracking page or call a team if the spot is hard to find.</p>' : ''}
         <label class="link-box">Your private tracking link<input readonly value="${esc(link)}" id="track-link" /></label>
-        <div class="success-actions">${liveBtn}<button class="button primary" type="button" id="copy-link">Copy tracking link</button><a class="button ghost" href="#my-donations">Track my donation</a><button class="button ghost" type="button" id="donate-again">Share more food</button></div>`;
+        <div class="success-actions">${d.waitingForAdmin ? '' : liveBtn}<button class="button primary" type="button" id="copy-link">Copy tracking link</button><a class="button ghost" href="#my-donations">Track my donation</a><button class="button ghost" type="button" id="donate-again">Share more food</button></div>`;
       form.hidden = true; $('#donation-success').hidden = false; revealSuccess();
       deliveryNote(d.delivery, `/track.html?id=${encodeURIComponent(d.id)}&token=${encodeURIComponent(d.token)}`);
       $('#copy-link').addEventListener('click', async (e) => { try { await navigator.clipboard.writeText(link); e.target.textContent = 'Copied'; } catch (err) { $('#track-link').select(); } });
       $('#donate-again').addEventListener('click', again);
-      $('#see-live').addEventListener('click', () => seeItLive(body.foodTitle));
+      const see = $('#see-live'); if (see) see.addEventListener('click', () => seeItLive(body.foodTitle));
     }
     refreshAll();
   }) ;
@@ -445,15 +445,15 @@
       const r = await api(`/api/public/donations/${encodeURIComponent(s.id)}?token=${encodeURIComponent(s.token)}`);
       if (!r.ok) return `<article class="tracker-card gone"><h3>${esc(s.title)}</h3><p class="soft">This donation is no longer on the platform (it was withdrawn or removed).</p><button class="mini-btn" data-forget="${esc(s.id)}">Remove from this list</button></article>`;
       const d = r.data.donation, c = d.claimedBy;
-      const stage = d.status === 'collected' ? 3 : d.status === 'claimed' ? 2 : d.status === 'expired' ? 0 : 1;
+      const stage = d.status === 'collected' ? 3 : d.status === 'claimed' ? 2 : d.status === 'expired' || d.status === 'rejected' ? 0 : 1;
       const step = (n, label) => `<li class="${stage >= n ? 'done' : ''}">${label}</li>`;
       const pin = d.handoverCode ? `<div class="pin-box"><span>Handover PIN</span><strong>${esc(d.handoverCode)}</strong><small>Give this only to the volunteer when they arrive.</small></div>` : '';
       const who = c ? `<p class="who"><b>${esc(c.ngoName)}</b> is collecting. Volunteer: <b>${esc(c.volunteerName)}</b>${c.volunteerPhone ? ` • <a href="tel:${esc(String(c.volunteerPhone).replace(/[^\d+]/g, ''))}">${esc(c.volunteerPhone)}</a>` : ''}</p>` : '';
-      const note = d.status === 'posted' ? '<p class="soft">Waiting for a nearby NGO or volunteer to claim it. You will see their details here.</p>' : d.status === 'expired' ? '<p class="soft">The pickup deadline passed before anyone collected this food.</p>' : d.status === 'collected' ? '<p class="soft">Collected and counted in our impact. Thank you for sharing!</p>' : '';
-      return `<article class="tracker-card"><div class="tc-top"><h3>${esc(d.foodTitle)}</h3><span class="status s-${esc(d.status)}">${esc(d.status)}</span></div>
+      const note = d.status === 'review' ? '<p class="soft">An admin is checking your food. NGOs and volunteers see it after approval.</p>' : d.status === 'rejected' ? '<p class="soft">The admin did not approve this post. Please call a team if this is a mistake.</p>' : d.status === 'posted' ? '<p class="soft">Waiting for a nearby NGO or volunteer to claim it. You will see their details here.</p>' : d.status === 'expired' ? '<p class="soft">The pickup deadline passed before anyone collected this food.</p>' : d.status === 'collected' ? '<p class="soft">Collected and counted in our impact. Thank you for sharing!</p>' : '';
+      return `<article class="tracker-card"><div class="tc-top"><h3>${esc(d.foodTitle)}</h3><span class="status s-${esc(d.status)}">${esc(d.status === 'review' ? 'waiting for admin' : d.status)}</span></div>
         <p class="soft">${esc(d.quantityMeals)} meals • ${esc(d.address)} • pickup by ${esc(when(d.useBefore))}</p>${d.targetOrgName ? `<p class="soft">Directed to <b>${esc(d.targetOrgName)}</b>${d.targetOrgCustom ? ' (notified by our team)' : '. Reserved for them for the first 30 minutes'}.</p>` : ''}${d.transport ? `<p class="soft">🚚 ${esc(transportText(d.transport))}${d.transport.driverPhone ? ' • driver ' + esc(d.transport.driverPhone) : ''}</p>` : ''}
         ${d.delivery ? `<p class="soft">📍 ${d.delivery.distanceKm != null ? esc(d.delivery.distanceKm) + ' km · ' : ''}${esc(String(d.delivery.status).replace('_', ' '))}</p><a class="button primary trk" href="/track.html?id=${encodeURIComponent(s.id)}&token=${encodeURIComponent(s.token)}">🚚 Track on the map</a>` : ''}<ol class="timeline"><li class="done">Posted</li>${step(2, 'Claimed')}${step(3, 'Collected')}</ol>${who}${pin}${note}
-        <div class="tc-actions">${d.status === 'posted' ? `<button class="mini-btn danger" data-withdraw="${esc(s.id)}">Withdraw this listing</button>` : ''}${d.status !== 'posted' && d.status !== 'claimed' ? `<button class="mini-btn" data-forget="${esc(s.id)}">Remove from list</button>` : ''}</div></article>`;
+        <div class="tc-actions">${d.status === 'posted' || d.status === 'review' ? `<button class="mini-btn danger" data-withdraw="${esc(s.id)}">Withdraw this listing</button>` : ''}${!['posted', 'claimed', 'review'].includes(d.status) ? `<button class="mini-btn" data-forget="${esc(s.id)}">Remove from list</button>` : ''}</div></article>`;
     }));
     $('#my-donations-list').innerHTML = cards.join('');
   }

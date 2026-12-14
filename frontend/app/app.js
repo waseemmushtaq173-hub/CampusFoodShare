@@ -494,6 +494,21 @@ function animateCounts(root = document) {
 const num = (v, suffix = '') => `<span data-count="${Number(v) || 0}" data-suffix="${suffix}">${v}${suffix}</span>`;
 const pct = (v) => (v == null ? '—' : `${v}%`);
 
+/** The admin's yes or no for new accounts and for food given without an account. */
+async function loadApprovals() {
+  const r = await api('/api/admin/approvals');
+  const body = $('dashboardBody');
+  if (!r.ok || !body) return;
+  const old = document.getElementById('approvalPanel'); if (old) old.remove();
+  const row = (act, id, yes, no, title, sub) => `<div class="approval-row"><div><b>${esc(title)}</b><span>${esc(sub)}</span></div><div class="approval-actions"><button class="btn btn-ok btn-sm" data-act="${act}" data-id="${esc(id)}" data-val="${yes}">Approve</button><button class="btn btn-danger btn-sm" data-act="${act}" data-id="${esc(id)}" data-val="${no}">Reject</button></div></div>`;
+  const rows = r.data.users.map((u) => row('review-user', u.id, 'approved', 'rejected', `New ${u.role} account: ${u.name}`, [u.organization, u.email, u.phone].filter(Boolean).join(' · ')))
+    .concat(r.data.donations.map((d) => row('review-food', d.id, 'approve', 'reject', `Food without account: ${d.foodTitle} (${d.quantityMeals} meals)`, [d.donorName, d.donorPhone, d.address].filter(Boolean).join(' · '))));
+  const panel = document.createElement('div');
+  panel.id = 'approvalPanel'; panel.className = 'panel approval-panel';
+  panel.innerHTML = `<div class="panel-head"><div><h2>Waiting for your approval (${rows.length})</h2><p class="muted">Call the number if you are not sure. Nothing here is public until you approve it.</p></div></div>${rows.join('') || '<p class="muted">Nothing is waiting.</p>'}`;
+  body.prepend(panel);
+}
+
 async function loadDashboard() {
   if (!currentUser) return;
   const r = await api(`/api/dashboard?${locQuery()}`);
@@ -521,6 +536,7 @@ async function loadDashboard() {
   }
   tickCountdowns(); animateCounts(body);
   if (['donor', 'ngo', 'volunteer'].includes(d.role)) loadNeedsPanel();
+  if (d.role === 'admin') loadApprovals();
   if (d.role === 'donor' || (window.CFFood && window.CFFood.waiting().length)) showDashboardAsks();
 }
 
@@ -713,6 +729,8 @@ document.addEventListener('click', (e) => {
     release: () => requireAuth('release a pickup') && act(`/api/listings/${encodeURIComponent(id)}/release`, {}, 'Claim released. The listing is available again.'),
     signout: signOut, reset: resetDemo,
     notify: () => { try { localStorage.setItem('cf_notify_' + id, '1'); } catch (e) { /* ignore */ } showToast("Thanks. We'll let you know when it is ready."); renderSoon(id); },
+    'review-food': async () => { lastOwnAction = Date.now(); const r = await api(`/api/admin/donations/${encodeURIComponent(id)}/review`, { method: 'POST', body: { decision: a.dataset.val } }); showToast(r.ok ? (a.dataset.val === 'approve' ? 'Approved. NGOs can see it now.' : 'Donation rejected') : (r.data.error || 'Failed')); loadApprovals(); },
+    'review-user': async () => { lastOwnAction = Date.now(); const r = await api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: { approval: a.dataset.val } }); showToast(r.ok ? (a.dataset.val === 'approved' ? 'Account approved' : 'Account rejected') : (r.data.error || 'Failed')); loadApprovals(); },
     approve: async () => { lastOwnAction = Date.now(); const r = await api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: { approval: a.dataset.val } }); showToast(r.ok ? (a.dataset.val === 'approved' ? 'Approved. They can now post and claim.' : 'Sign-up rejected') : (r.data.error || 'Failed')); loadUsers(); },
     suspend: async () => { if (a.dataset.val === '1' && !(await confirmDialog({ title: 'Suspend this user?', message: 'They will be signed out and unable to sign in until you reactivate them.', confirmText: 'Suspend', danger: true }))) return; lastOwnAction = Date.now(); const r = await api(`/api/admin/users/${encodeURIComponent(id)}`, { method: 'PATCH', body: { suspended: a.dataset.val === '1' } }); showToast(r.ok ? 'User updated' : (r.data.error || 'Failed')); loadUsers(); },
   }[a.dataset.act] || (() => {}))();
@@ -811,7 +829,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     ['donor', 'Donor / Mess', 'heart', ['Post surplus in seconds', 'Share a handover PIN', 'Track every rescue'], 'donor@campusfoodshare.org|donor123'],
     ['ngo', 'NGO / Receiver', 'users', ['Claim the nearest food', 'Dispatch a volunteer', 'Rate hygiene'], 'ngo@campusfoodshare.org|ngo123'],
     ['volunteer', 'Volunteer', 'truck', ['See assigned tasks', 'Turn-by-turn directions', 'PIN-verified collection'], 'volunteer@campusfoodshare.org|vol123'],
-    ['admin', 'Admin', 'shield', ['Moderate all listings', 'Manage users and roles', 'Audit every action'], 'admin@campusfoodshare.org|admin123'],
+    ['admin', 'Admin', 'shield', ['Moderate all listings', 'Manage users and roles', 'Audit every action'], ''],
   ];
   $('roleCards').innerHTML = roleCards.map(([role, name, icon, pts]) => `<button class="role-card" data-role-login="${role}"><div class="ico">${ic(icon)}</div><h4>${name}</h4><ul>${pts.map((p) => `<li>${p}</li>`).join('')}</ul><span class="go">Sign in as ${name} →</span></button>`).join('');
   $('roleCards').addEventListener('click', (e) => { const c = e.target.closest('[data-role-login]'); if (c) { openAuth('signin', c.dataset.roleLogin); setTimeout(() => $('siEmail').focus(), 120); } });

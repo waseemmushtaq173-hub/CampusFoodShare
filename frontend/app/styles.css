@@ -350,3 +350,7 @@ body.easy .cmd-btn, body.easy .live-badge, body.easy .page-heading p { display: 
 .food-actions { padding-top: 8px; } .food-actions [data-road] { flex: 1; }
 .food-asks { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 12px; margin-bottom: 16px; }
 .dash-asks { margin-bottom: 16px; border: 2px solid #c2410c; }
+.approval-panel { margin-bottom: 16px; }
+.approval-row { display: flex; flex-wrap: wrap; gap: 10px; justify-content: space-between; align-items: center; padding: 10px 0; border-top: 1px solid rgba(127,127,127,.25); }
+.approval-row span { display: block; opacity: .75; font-size: .9rem; }
+.approval-actions { display: flex; gap: 8px; }

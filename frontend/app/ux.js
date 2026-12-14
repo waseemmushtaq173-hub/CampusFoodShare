@@ -317,7 +317,7 @@ window.addEventListener('hashchange', () => {
       const d = document.getElementById('fgDemo');
       d.hidden = false;
       if (r.data.demoCode) { d.className = 'big-note good'; d.textContent = `Demo mode: your code is ${r.data.demoCode}. A real deployment sends this by email.`; document.getElementById('fgCode').value = r.data.demoCode; }
-      else { d.className = 'big-note'; d.textContent = 'If that email is registered, a code has been generated. Enter it below.'; }
+      else { d.className = 'big-note'; d.textContent = 'Email is not set up on this site, so a code cannot be sent to you. Please ask the admin for help.'; }
       document.getElementById('fgPassword').focus();
       return;
     }

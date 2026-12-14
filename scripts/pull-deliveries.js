@@ -4,6 +4,7 @@
  * so the live data can be opened in VS Code.   Usage:  npm run pull:deliveries
  * Optional settings: REMOTE_URL, ADMIN_EMAIL, ADMIN_PASSWORD (defaults: the Render site and the demo admin account).
  */
+require('dotenv').config({ path: require('path').join(__dirname, '../.env') });
 const fs = require('fs');
 const path = require('path');
 const BASE = (process.env.REMOTE_URL || 'https://campusfoodshare.onrender.com').replace(/\/+$/, '');

@@ -100,6 +100,7 @@ function advanceDelivery(db, l, stage, who) {
   if (!['on_the_way', 'delivered'].includes(stage)) return { status: 400, error: 'Unknown delivery step' };
   if (dl.status === 'delivered') return { status: 409, error: 'This food has already been delivered' };
   if (l.status === LISTING_STATUS.EXPIRED) return { status: 409, error: 'This donation has expired' };
+  if (l.status === LISTING_STATUS.REVIEW || l.status === LISTING_STATUS.REJECTED) return { status: 409, error: 'This food has not been approved by an admin yet' };
   if (stage === 'on_the_way' && who === 'ashram') return { status: 403, error: 'Only the donor can start the delivery' };
   if (stage === 'on_the_way' && dl.status === 'on_the_way') return { status: 409, error: 'The vehicle is already on the way' };
   const now = new Date().toISOString();

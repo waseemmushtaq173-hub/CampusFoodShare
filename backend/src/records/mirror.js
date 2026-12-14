@@ -9,6 +9,7 @@
  *   backend/data/records.json     every donation, person, food request and message, with record numbers
  *   backend/data/deliveries.json  every delivery with coordinates and the recorded path
  */
+require('dotenv').config({ path: require('path').join(__dirname, '../../../.env') });
 const fs = require('fs');
 const path = require('path');
 
@@ -18,7 +19,7 @@ function startMirror(dir, arg) {
   const fromArg = String(arg || '').split('=')[1];
   const base = (fromArg || process.env.MIRROR_URL || DEFAULT_URL).replace(/\/+$/, '');
   const email = process.env.MIRROR_ADMIN_EMAIL || 'admin@campusfoodshare.org';
-  const password = process.env.MIRROR_ADMIN_PASSWORD || 'admin123';
+  const password = process.env.MIRROR_ADMIN_PASSWORD || process.env.ADMIN_PASSWORD || 'admin123';
   let token = null, last = '';
   const seen = new Set();
   let first = true;

@@ -1,6 +1,6 @@
 const USER_ROLES = { ADMIN: 'admin', DONOR: 'donor', NGO: 'ngo', VOLUNTEER: 'volunteer' };
 const SIGNUP_ROLES = [USER_ROLES.DONOR, USER_ROLES.NGO, USER_ROLES.VOLUNTEER];
-const LISTING_STATUS = { POSTED: 'posted', CLAIMED: 'claimed', COLLECTED: 'collected', EXPIRED: 'expired' };
+const LISTING_STATUS = { POSTED: 'posted', CLAIMED: 'claimed', COLLECTED: 'collected', EXPIRED: 'expired', REVIEW: 'review', REJECTED: 'rejected' };
 const FOOD_TYPES = ['Veg', 'Non-Veg', 'Vegan', 'Bakery'];
 const FOOD_SAFETY_CHECKLIST = [
   { id: 'temp_control', label: 'Food was cooked within the last 4 hours and kept covered at safe temperature.' },
