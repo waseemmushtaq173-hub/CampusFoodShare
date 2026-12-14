@@ -230,8 +230,11 @@
       api(`/api/food-requests/incoming?donations=${encodeURIComponent(donorKeys().join(','))}`),
       Promise.all(own.map((m) => api(`/api/food-requests/${encodeURIComponent(m.id)}?key=${encodeURIComponent(m.key)}`))),
     ]);
-    // your own request is never shown back to you as someone else asking
-    if (inc.ok) incoming = inc.data.requests.filter((q) => !own.some((m) => m.id === q.id));
+    const who = role ? role.name : '';
+    // NGOs and volunteers can answer anyone, so their own request is not shown back to them as someone else asking
+    if (inc.ok) incoming = inc.data.requests.filter((q) => !(['ngo', 'volunteer'].includes(who) && own.some((m) => m.id === q.id)));
+    // "my request" status belongs to the person asking: not to someone signed in as a donor or admin
+    const asking = !['donor', 'admin'].includes(who);
     mine = got.filter((r) => r.ok).map((r) => r.data.request);
 
     const told = read(SEEN_IN);
@@ -240,7 +243,7 @@
     if (fresh.length) write(SEEN_IN, [...fresh.map((q) => q.id), ...told].slice(0, 100));
 
     const seen = seenStatus();
-    mine.forEach((m) => {
+    (asking ? mine : []).forEach((m) => {
       const now = stateOf(m);
       if (seen[m.id] && seen[m.id] !== now) {
         const [ico, label] = STATE[now] || STATE.open;
@@ -251,15 +254,22 @@
     });
     try { localStorage.setItem(SEEN_MINE, JSON.stringify(seen)); } catch (e) { /* ignore */ }
 
-    const latest = mine[0];
-    dock.innerHTML = (incoming.length ? `<button type="button" class="fr-pill alert" data-fr="incoming">🔔 ${incoming.length} ${incoming.length === 1 ? 'person is' : 'people are'} asking for food</button>` : '')
+    // each button belongs to one kind of person, and is only shown on that person's own screens
+    const route = (location.hash.match(/^#\/([\w-]+)/) || [])[1] || '';
+    const inApp = location.pathname.startsWith('/app');
+    const ownPage = /requests\.html$/.test(location.pathname); // the Requests Dashboard already lists everything itself
+    const giving = !ownPage && who !== 'admin' && (who ? inApp && ['dashboard', 'requests'].includes(route) : !inApp || ['start', 'give'].includes(route));
+    const needing = !ownPage && asking && (inApp ? ['need', 'track'].includes(route) || (!who && route === 'start') : !who);
+    const latest = needing ? mine[0] : null;
+    dock.innerHTML = !giving && !latest ? '' : (!giving ? '' : (incoming.length ? `<button type="button" class="fr-pill alert" data-fr="incoming">🔔 ${incoming.length} ${incoming.length === 1 ? 'person is' : 'people are'} asking for food</button>` : '')
       + (general ? `<button type="button" class="fr-pill alert" data-fr="calls">🆘 ${general} ${general === 1 ? 'call' : 'calls'} for food</button>` : '')
-      + (sending().length ? '<button type="button" class="fr-pill" data-fr="sending">📦 Food you are sending</button>' : '')
+      + (sending().length ? '<button type="button" class="fr-pill" data-fr="sending">📦 Food you are sending</button>' : ''))
       + (latest ? `<button type="button" class="fr-pill" data-fr="mine">${(STATE[stateOf(latest)] || STATE.open).join(' ')}</button>` : '');
     document.dispatchEvent(new CustomEvent('cffood:update'));
   }
-  window.CFFood = { api, donorKeys, incomingCard, waiting: () => incoming, sending, esc, tel, STATE, stateOf, mine: () => mine, refresh };
+  window.CFFood = { api, donorKeys, incomingCard, waiting: () => incoming, sending: () => (role && role.name === 'admin' ? [] : sending()), esc, tel, STATE, stateOf, mine: () => mine, refresh };
   refresh();
+  window.addEventListener('hashchange', refresh);
   // keeps checking in a background tab too, so the notification still arrives there
   setInterval(refresh, 5000);
 })();
